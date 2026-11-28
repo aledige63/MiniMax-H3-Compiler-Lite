@@ -1,57 +1,52 @@
-# MiniMax H3 Compiler Lite 1.1.0
+# MiniMax H3 Compiler Lite 1.1.1
 
-26 novembre 2026 · rilascio stabile · MIT, copyright (c) 2026 aledige.
+28 novembre 2026 · release stabile · MIT, copyright (c) 2026 aledige.
 
-## Novità rispetto a 1.0.0
+## Correzioni rispetto a 1.1.0
 
-- **Scheda oggetto · più viste**: integra le raffigurazioni dello stesso oggetto
-  in una descrizione unica. File originale completo, livelli Compact/Medium/Full,
-  cache distinta, proposta da applicare esplicitamente e nessun Subject automatico.
-- Guide movimento con mapping espliciti nelle definizioni: aspetto dalle Picture
-  o dal contesto, posizione/orientamento/traiettoria dal proxy Video. Il Subject
-  sostituisce la sagoma dalla prima comparsa; la sagoma non è un oggetto aggiuntivo.
-- Apertura dichiarata nella guida autorevole. Le seconde aperture riconosciute
-  nelle azioni o nel summary sono rifiutate senza riscritture o retry nascosti.
-- Prerequisiti AI espliciti nei README e nelle guide: Ollama locale/remoto con
-  modelli installati, oppure chiave API OpenAI. Servono testo e vision verificato.
+- Ambiente e sfondo, descritti nella richiesta o tramite Picture/Subject, possono
+  integrare una guida movimento senza falsi rifiuti del summary. Il riepilogo può
+  riprendere fedelmente l’apertura della guida. Il controllo strutturale sulle
+  seconde aperture si limita alle azioni che nominano direttamente i Subject
+  mappati; non è una verifica semantica o geometrica completa.
+- Prompt guida fino a **10.000 caratteri per guida** anziché 2.500. È un limite
+  interno del Compiler, non attribuito a MiniMax. Contatore live Unicode, avviso
+  durante le modifiche e diagnostica IT/EN che identifica campo e limite.
+- Con guide attive oltre 2.500 caratteri totali, il client testo richiede a
+  Ollama 16.384 token di contesto anziché 8.192. Budget risposta invariato;
+  testo guida originale assemblato dal programma, una sola volta.
 
-## Utilizzo dell’output Stage dalla versione 0.9.0
+## Stage dalla v. 0.9.0
 
-Da **Stage 0.9.0** si possono usare insieme l’MP4 esportato e il testo
-**Prompt per MiniMax Compiler**, salvato come `_compiler.txt`.
-Caricare l’MP4 come Video guida nel cut, scegliere il ruolo corretto, attivarlo,
-associare ogni figura al Subject e incollare il solo corpo narrativo nel campo
-**Prompt guida · inglese** (massimo 2.500 caratteri).
-Il manichino e un parallelepipedo possono guidare rispettivamente una persona
-e un’auto, definite dalle proprie Picture. L’ambiente resta un riferimento distinto.
-Il file va collegato anche allo stesso slot Video nel workflow H3 esterno.
-
-È un flusso manuale già utilizzabile: questa release non include un importatore
-automatico congiunto MP4/TXT/JSON e non esegue Stage o MiniMax H3.
-Guida: [STAGE-IT](STAGE-IT.md). Stage: https://github.com/aledige63/Stage/releases/tag/v0.9.0.
+Usare manualmente MP4 e **Prompt per MiniMax Compiler** (`_compiler.txt`).
+Caricare il Video, scegliere il ruolo, associare ogni figura al Subject finale
+con il nome effettivo del proxy (per esempio `blue vehicle blockout`) e incollare
+il corpo narrativo nel campo guida. Cambiare il file o il testo non rinomina
+automaticamente i mapping: ricontrollarli e confermarli prima di compilare.
+L’ambiente può provenire da un Subject Ambiente collegato a una Picture distinta.
+Guida: [STAGE-IT](STAGE-IT.md). Nessun importatore congiunto MP4/TXT/JSON o
+esecuzione H3 inclusi. La prova esterna con un blockout di veicolo riconoscibile
+ha dato un buon risultato; non garantisce fedeltà universale delle traiettorie.
 
 ## Conservazione e verifiche
 
-Prompt salvati, versioni manuali, snapshot, associazioni e file sono conservati.
-Le nuove istruzioni si applicano soltanto a nuove analisi/compilazioni. Nessuna
-migrazione SQLite o modello scaricato automaticamente. La serie 1.0.0 e i vecchi
-tag/ZIP restano invariati.
+Nessuna migrazione SQLite. Prompt, versioni manuali, snapshot e media già salvati
+restano intatti. Le correzioni si applicano a nuove compilazioni. Vecchi tag,
+release e ZIP conservati; cronologia privata separata.
 
-Controlli locali del runtime: 438 test Python eseguiti (uno saltato), 114 JavaScript,
-schema DTO, dipendenze e integrità dati/media dopo riavvio Mac. La copia pubblica
-include inoltre il controllo autonomo del confezionamento. Le prove automatiche
-usano archivi sintetici e risposte simulate, senza inferenze reali.
-Il test esterno dell’utente con una guida Stage e un prompt corretto ha dato un
-risultato migliore, con traiettorie ancora approssimative. Non è una garanzia di
-fedeltà geometrica H3 né un collaudo del nuovo percorso LLM automatico.
-Una nuova installazione nativa Windows di questo ZIP non è stata ripetuta.
+Verifiche runtime: 443 test Python (uno saltato su Mac), 116 JavaScript, schema,
+dipendenze e integrità dopo riavvio Mac. La copia pubblica aggiunge un controllo
+indipendente del confezionamento. Test con risposte simulate, incluse guide da
+2.512 e 10.000 caratteri: nessuna inferenza reale avviata per il rilascio.
+Una nuova installazione nativa Windows dello ZIP non è stata ripetuta.
 
-## Download e aggiornamento
+## Installazione e aggiornamento
 
-Windows 11 x64: estrarre il nuovo ZIP in una cartella locale nuova e avviare
-`Avvia.cmd` con Python 3.12 x64 installato. Salvare gli edit, fermare il vecchio
-server e creare prima un backup verificato. Conservare lo stesso archivio dati
-o lo stesso `--data-dir`. Non sovrascrivere la vecchia cartella del codice.
-Mac Apple Silicon: avvio dai sorgenti con Python 3.12; nessun nuovo ZIP Mac.
-Modelli, Ollama, Python e chiavi API non sono inclusi. Linux escluso.
-Confrontare i download con `SHA256SUMS.txt`.
+Windows 11 x64, Python **3.12 x64** con pip e launcher `py`: estrarre lo ZIP in
+una cartella locale nuova e avviare `Avvia.cmd`. Salvare gli edit, fermare il
+vecchio server e creare un backup verificato prima dell’aggiornamento. Conservare
+lo stesso archivio dati o percorso `--data-dir`; non sovrascrivere il vecchio
+codice. Mac Apple Silicon: sorgenti e Python 3.12, nessun nuovo ZIP Mac.
+Occorre Ollama locale/remoto con modelli installati oppure una chiave API OpenAI;
+configurare testo e vision. Python, Ollama, modelli e chiavi non sono inclusi.
+Linux escluso. Verificare i download con `SHA256SUMS.txt`.

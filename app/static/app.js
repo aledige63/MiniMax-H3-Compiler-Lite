@@ -2192,7 +2192,16 @@ function guideControls(ref,kind,invalidate) {
     body.append(field(t('Workflow compatibile per il frame anchor · dichiarato'),g.workflow,value=>{g.workflow=value;changed();},{placeholder:t('Nome o descrizione del workflow che userai')}));
     if(draft.continuity.seamless)body.append(checkbox(t('Ho verificato che il frame anchor è compatibile con il raccordo seamless'),g.continuity_checked,value=>{g.continuity_checked=value;changed();}));
   }
-  body.append(field(t('Prompt guida · inglese, facoltativo, conservato esattamente'),g.prompt_en,value=>{g.prompt_en=value;changed();},{multiline:true,rows:3,placeholder:t('Istruzioni già in inglese per questa guida: saranno inserite una sola volta, senza riscrittura.')}));
+  const counter=el('p','field-help guide-prompt-counter');counter.setAttribute('aria-live','polite');
+  const updateCounter=()=>{
+    const limit=directionOptions?.guide_prompt_max_chars??10000;
+    const count=Array.from(g.prompt_en||'').length,over=count>limit;
+    counter.className='field-help guide-prompt-counter'+(over?' issues':'');
+    counter.textContent=tr`${count} / ${limit} caratteri · limite del Compiler`+(over?t(' · Limite superato: accorcia il testo guida per compilare.'): '');
+    promptField.querySelector('textarea').setAttribute('aria-invalid',String(over));
+  };
+  const promptField=field(t('Prompt guida · inglese, facoltativo, conservato esattamente'),g.prompt_en,value=>{g.prompt_en=value;updateCounter();changed();},{multiline:true,rows:3,placeholder:t('Istruzioni già in inglese per questa guida: saranno inserite una sola volta, senza riscrittura.')});
+  body.append(promptField,counter);updateCounter();
   return body;
 }
 

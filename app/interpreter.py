@@ -107,7 +107,10 @@ def model_context(data: CompileInput) -> dict:
                 opening = guide_opening(ref)
                 if opening:
                     guides[-1]['opening_en'] = opening
-                    guides[-1]['opening_authority'] = 'guide only; do not add another opening for the mapped Subjects'
+                    guides[-1]['opening_authority'] = (
+                        'guide governs mapped Subject presence, placement and entry timing; do not add another opening '
+                        'for the mapped Subjects in action events. Requested environment/background details and '
+                        'unmapped environment Subjects remain available; summary may faithfully recap the opening.')
     if guides: context['direction_guides']=guides
     cues = shot_cues(data.request, data.shot_presets, data.declared_duration_s)
     if cues:
@@ -174,6 +177,8 @@ class OllamaClient:
         fingerprint = input_hash(data)
         data = data.effective()
         context = json.dumps(model_context(data), ensure_ascii=False, separators=(",", ":"))
+        guide_chars = sum(len(ref.guidance.prompt_en) for ref in data.active_video_guides + data.active_picture_guides)
+        context_tokens = 16384 if guide_chars > 2500 else 8192
         metrics = dict(model=model, digest="", inference_calls=0, input_hash=fingerprint,
                        input_chars=len(SYSTEM_PROMPT) + len(context), queue_s=0.0, wall_s=0.0)
         start = time.perf_counter()
@@ -192,7 +197,7 @@ class OllamaClient:
                     "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                                  {"role": "user", "content": context}],
                     "format": response_schema(data),
-                    "options": {"num_ctx": 8192, "num_predict": 1200, "temperature": 0},
+                    "options": {"num_ctx": context_tokens, "num_predict": 1200, "temperature": 0},
                 })
             for field, source in (("load_s", "load_duration"), ("prompt_eval_s", "prompt_eval_duration"),
                                   ("eval_s", "eval_duration"), ("total_s", "total_duration")):

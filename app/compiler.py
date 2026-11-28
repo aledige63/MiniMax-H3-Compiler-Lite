@@ -22,6 +22,11 @@ OPENING_STATEMENT = re.compile(
     r'at\s+(?:the\s+)?(?:opening|start|beginning)|initially|(?:first|opening|initial)\s+frame)\b',
     re.IGNORECASE,
 )
+OPENING_SUBJECT = re.compile(
+    r'^\s*[,:\-]?\s*(?:(?:with|on|in|showing|shows?|features?)\s+)?'
+    r'(?P<subject><Subject [1-9][0-9]*>)',
+    re.IGNORECASE,
+)
 
 
 class StructuralError(ValueError):
@@ -29,7 +34,11 @@ class StructuralError(ValueError):
 
 
 def restates_guide_opening(data, text):
-    """Riconosce una seconda apertura LLM; non riscrive né interpreta il testo guida."""
+    """Riconosce azioni d'apertura esplicite su un Subject mappato, non lo scenario.
+
+    È un controllo strutturale limitato, non una verifica semantica: non deduce
+    Subject da pronomi o riferimenti indiretti e non si applica al summary.
+    """
     subjects = {f'<Subject {subject}>' for subject, bindings in subject_motion_bindings(data).items()
                 if any(guide_opening(reference) for reference, _ in bindings)}
     if not subjects:
@@ -37,9 +46,10 @@ def restates_guide_opening(data, text):
     # Scritte visibili citate sono dati, non istruzioni sull'apertura.
     prose = re.sub(r'''"[^"]*"|“[^”]*”|(?<!\w)'[^']*'(?!\w)|‘[^’]*’''', '', text)
     for sentence in re.split(r'(?<=[.!?])\s+', prose):
-        tokens = set(re.findall(r'<Subject [1-9][0-9]*>', sentence))
-        if OPENING_STATEMENT.search(sentence) and (not tokens or tokens & subjects):
-            return True
+        for opening in OPENING_STATEMENT.finditer(sentence):
+            target = OPENING_SUBJECT.match(sentence[opening.end():])
+            if target and target['subject'] in subjects:
+                return True
     return False
 
 
@@ -234,9 +244,6 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         raise StructuralError("Il modello deve restituire un solo paragrafo senza sezioni.")
     if plan.summary_en is not None:
         summary_text = plan.summary_en
-        if restates_guide_opening(data, summary_text):
-            raise StructuralError('Summary: il modello ha aggiunto un’apertura per i Subject già regolati dalla guida Video. '
-                'Il riassunto deve descrivere lo sviluppo senza ridefinire l’apertura. Ricompila il prompt.')
         summary_tokens = re.findall(r"<[^>]*>", summary_text)
         if not summary_text.strip():
             raise StructuralError('Summary: il modello ha restituito un riassunto vuoto.')

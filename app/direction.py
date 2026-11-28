@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 OPTIONS = json.loads(Path(__file__).with_name('static').joinpath('direction-options.json').read_text(encoding='utf-8'))
+GUIDE_PROMPT_MAX_CHARS = OPTIONS['guide_prompt_max_chars']  # Limite del Compiler, non MiniMax.
 IMAGE_GUIDE_ROLES = {'style','spatial_map','composition_previz','initial_composition','frame_anchor'}
 VIDEO_GUIDE_ROLES = {'camera','subject_motion','camera_and_subject_motion'}
 GUIDE_EVENT = re.compile(r'\{\{guide:((?:picture|video)_[1-9][0-9]*)\}\}(?:[ \t]*\.+)?')
@@ -96,7 +97,7 @@ class GuideMapping(DirectionDTO):
 class GuideUsage(DirectionDTO):
     enabled: bool = False
     mappings: list[GuideMapping] = Field(default_factory=list,max_length=12)
-    prompt_en: str = Field(default='',max_length=2500)
+    prompt_en: str = Field(default='',max_length=GUIDE_PROMPT_MAX_CHARS)
     anchor: Literal['first','last','keyframe'] | None = None
     at_s: float | None = Field(default=None,ge=0,le=15,allow_inf_nan=False)
     workflow: str = Field(default='',max_length=400)

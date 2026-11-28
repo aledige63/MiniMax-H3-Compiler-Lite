@@ -1,8 +1,8 @@
 # Video guide bindings and a consistent opening
 
-Available from release **1.1.0**. [Italiano](GUIDE-MAPPING-IT.md).
+Fixes available from **1.1.1**. [Italiano](GUIDE-MAPPING-IT.md).
 
-An external Stage/H3 experiment retained a white box beside the vehicle.
+The Stage/H3 Stage/H3 experiment retained a white box beside the vehicle.
 The original prompt had a mapping focused on motion and a generated sentence
 that introduced a second opening with the character already present. The user’s
 trial with a corrected prompt removed the box. This was not a comparison with
@@ -22,12 +22,19 @@ controlled seed/settings and does not establish universal H3 fidelity.
   a Subject-motion/combined guide is provided to the model as authoritative.
   No narrative parser infers presence or timestamps; proxy appearance is not
   transferred.
-- The model must not add another opening for those Subjects in actions or the
-  summary. When a guide covers the request, its event can be the entire plan.
-  Additional actions, dialogues and shots remain explicit events. Essential
+- The model must not invent a different opening for mapped Subjects. The summary
+  may faithfully recap the opening and subsequent development. Requested setting
+  details and environment Pictures/Subjects remain available in their declared
+  roles; a street, sidewalk and roadway do not establish an actor's initial presence.
+  Only when the request contains nothing beyond motion already covered by the
+  guide can its event be the entire plan. Additional settings, actions, dialogues
+  and shots remain explicit events. Essential
   conflicts require a question without a partial proposal.
-- A lexical check rejects recognized second openings in generated text, even
-  after the guide event. No sentence removal, rewriting or automatic retry
+- A lexical check in actions rejects openings directly naming a mapped Subject,
+  even after the guide event. It does not apply to summaries or environment
+  sentences that only mention mapped Subjects indirectly. It does not resolve
+  pronouns or certify semantic consistency; the model must keep the guide's
+  facts in its summary. No sentence removal, rewriting or automatic retry
   occurs. Quoted visible lettering and dialogue remain authoritative data.
   The check does not certify every response’s semantic coherence.
 

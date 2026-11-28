@@ -4,6 +4,10 @@ Available in Compiler **1.1.0** with output from **Stage 0.9.0** and later
 versions retaining this format. [Italiano](STAGE-IT.md).
 Stage: https://github.com/aledige63/Stage/releases/tag/v0.9.0.
 
+From release 1.1.1: guide prompts accept up to **10,000 characters**.
+This is a Compiler limit, not a MiniMax requirement; the schema and live counter
+read the shared options. The published 1.1.0 release keeps its original limit.
+
 1. Export the MP4 and **Prompt for MiniMax Compiler** (`_compiler.txt`) in Stage.
 2. Define the final Subjects and their Pictures in Compiler. For a vehicle sheet
    containing multiple views, select **Object sheet · multiple views**.
@@ -14,7 +18,8 @@ Stage: https://github.com/aledige63/Stage/releases/tag/v0.9.0.
    and `the white box` to the vehicle. Use the actual Subject/Video numbers in
    the cut; they do not need to be 1 and 2.
 5. Paste only the `_compiler.txt` narrative into **Guide prompt · English**, up
-   to 2,500 characters. Do not paste the sections from the Ref2VA example.
+   to 10,000 characters from version 1.1.1. Do not paste the sections from
+   the Ref2VA example.
 6. Confirm description, role, duration, mappings and H3 connection. Set a matching
    cut duration. Each active Video must be 2–15 s; all active Videos total at
    most 15 s.
@@ -31,11 +36,26 @@ A third Picture can define an **Environment** Subject. It needs no Video mapping
 when the guide does not contain a separate figure for that environment.
 
 Guide text stays verbatim and appears once. Its declared opening governs mapped
-Subjects; recognized second openings are rejected without repairs or automatic
-retries. The model may ask a question when the request conflicts with the guide.
+Subject presence, placement and timing. Faithful summaries and additional
+environments remain available. Duplicate-opening checks target direct actions
+about mapped Subjects, without repairs or automatic retries. The model may ask
+a question when the request conflicts with the guide.
 Review H3 fidelity and trajectories: prompts are not certified geometry constraints.
 
 Compiler archives the MP4 for review but does not send it to the chat model,
 run H3 or automatically import a combined MP4/TXT/JSON package. Uploads and menu
 changes do not run inference. Saved versions stay intact; a fresh proposal
 requires Compile/Recompile.
+
+When active guides total more than 2,500 characters, Compiler requests 16,384
+Ollama context tokens instead of 8,192 without increasing the response budget:
+the program assembles the verbatim guide rather than regenerating it. The
+selected model's capacity and any downstream H3 workflow limits are separate;
+this does not promise unlimited prompts. The
+[official Ref2VA guide](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_ref_en.md)
+describes prompt content and organization without the 2,500-character constraint
+previously imposed by Compiler.
+
+After replacing a Video, review every figure name in its mapping. Guide text
+does not rename mapping labels automatically. Use consistent names such as
+`blue vehicle blockout` without changing the final Subject.

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from app.compiler import StructuralError, render
 from app.domain import CompileInput, CurrentInterpretation
+from app.direction import GUIDE_PROMPT_MAX_CHARS
 from app.interpreter import OllamaClient, model_context
 from app.narrative import NarrativePlan, response_schema
 import test_m5 as m5
@@ -72,12 +73,61 @@ class MotionGuideTests(unittest.TestCase):
         data = CompileInput.model_validate(guided_input())
         for opening in ['The scene opens with <Subject 5> walking on the sidewalk.',
                         'At the opening, <Subject 5> walks toward <Subject 8>.',
-                        'Initially, she walks toward the arriving car.',
                         'The first frame shows <Subject 8> arriving in the distance.']:
             with self.subTest(opening=opening), self.assertRaisesRegex(StructuralError, 'seconda apertura'):
                 render(data, plan('{{guide:video_3}} '+opening), 'bad')
-        with self.assertRaisesRegex(StructuralError, 'Summary:'):
-            render(data, plan(summary='The scene opens with <Subject 5> already walking.'), 'bad-summary')
+
+    def test_environment_and_faithful_summary_do_not_redefine_mapped_opening(self):
+        data = CompileInput.model_validate(guided_input())
+        for summary in [
+            'The scene opens on an urban street with a sidewalk on the left and a roadway for cars.',
+            'The scene opens with <Subject 8> partly visible on the left; <Subject 5> enters later and approaches it.',
+        ]:
+            with self.subTest(summary=summary):
+                result = render(data, plan(summary=summary), 'environment-summary')
+                self.assertIn(summary, result.prompt)
+                self.assertEqual(result.prompt.count(GUIDE), 1)
+        for environment in [
+            'The scene opens on an urban street with a sidewalk on the left and a roadway for cars.',
+            'Initially, the urban street is framed with the sidewalk on the left.',
+            'The scene opens on an urban street where <Subject 5> later enters.',
+        ]:
+            with self.subTest(environment=environment):
+                result = render(data, plan(environment+' {{guide:video_3}}'), 'environment-action')
+                self.assertIn(environment, result.prompt)
+                self.assertEqual(result.prompt.count(GUIDE), 1)
+
+    def test_environment_picture_can_extend_the_guide_without_a_motion_mapping(self):
+        raw = guided_input()
+        raw['pictures'].append(dict(id='street',slot=9,role='environment',
+            description_en='an urban street with a sidewalk on the left',confirmed=True,linked_to_h3=True))
+        raw['active_units'].append(dict(subject=12,name='Street',role='environment',confirmed=True,
+            sources=[dict(picture_id='street',attribute='environment')]))
+        data = CompileInput.model_validate(raw)
+        environment = 'The scene opens in <Subject 12>, where <Subject 5> later enters beside <Subject 8>.'
+        result = render(data, plan(environment+' {{guide:video_3}}',summary=environment), 'picture-environment')
+        self.assertIn('<Subject 12> is an urban street with a sidewalk on the left from <Picture 9>.',result.prompt)
+        self.assertIn(environment,result.prompt)
+        self.assertEqual(result.prompt.count(GUIDE),1)
+
+    def test_single_model_response_can_combine_environment_and_guide(self):
+        raw = guided_input()
+        raw['request']='La scena si svolge in una strada urbana con un marciapiede sulla parte sinistra del frame ed una carreggiata per le auto'
+        data = CompileInput.model_validate(raw)
+        environment='The scene opens on an urban street with a sidewalk on the left and a roadway for cars.'
+        wire=dict(narrative_parts=[dict(action_en=environment),dict(guide_id='video_3')],
+            summary_en=environment+' <Subject 5> enters and approaches <Subject 8> using <Video 3>.',
+            estimated_duration_s=8.0,question=None)
+        response=dict(done=True,done_reason='stop',message=dict(content=json.dumps(wire)))
+        def request(path,payload=None):
+            return dict(models=[dict(name='fixture',digest='digest')]) if path=='/api/tags' else response
+        with patch.object(OllamaClient,'_request',side_effect=request) as mocked:
+            result=OllamaClient().compile(data,'fixture')
+        self.assertEqual(result.status,'proposal')
+        self.assertIn(environment,result.prompt)
+        self.assertEqual(result.prompt.count(GUIDE),1)
+        self.assertEqual(result.metrics.inference_calls,1)
+        self.assertEqual(sum(c.args[0]=='/api/chat' for c in mocked.call_args_list),1)
 
     def test_opening_diagnostics_do_not_rewrite_or_retry_a_failed_model_response(self):
         data = CompileInput.model_validate(guided_input())
@@ -103,6 +153,28 @@ class MotionGuideTests(unittest.TestCase):
         self.assertTrue(render(data,proposal.interpretation(),'guide-only').structural_checks_passed)
         schema = response_schema(data)
         self.assertEqual(schema['$defs']['GuidePart']['properties']['guide_id']['enum'],['video_3'])
+
+    def test_long_stage_guides_are_passed_verbatim_once_with_more_text_context(self):
+        for length,context_tokens in [(2512,16384),(GUIDE_PROMPT_MAX_CHARS,16384)]:
+            with self.subTest(length=length):
+                raw=guided_input()
+                guide=(GUIDE+' Preserve the declared trajectory.'*400)[:length]
+                raw['videos'][0]['guidance']['prompt_en']=guide
+                data=CompileInput.model_validate(raw);before=data.model_dump()
+                wire=dict(narrative_parts=[dict(guide_id='video_3')],summary_en=plan().summary_en,
+                    estimated_duration_s=8.0,question=None)
+                response=dict(done=True,done_reason='stop',message=dict(content=json.dumps(wire)))
+                with patch.object(OllamaClient,'_request',side_effect=[
+                    dict(models=[dict(name='fixture',digest='digest')]),response]) as mocked:
+                    result=OllamaClient().compile(data,'fixture')
+                self.assertEqual(result.status,'proposal')
+                self.assertEqual(result.prompt.count(guide),1)
+                payload=mocked.call_args_list[-1].args[1]
+                context=json.loads(payload['messages'][1]['content'])
+                self.assertEqual(context['direction_guides'][0]['verbatim_prompt_en'],guide)
+                self.assertEqual(payload['options']['num_ctx'],context_tokens)
+                self.assertEqual(data.model_dump(),before)
+                self.assertEqual(result.metrics.inference_calls,1)
 
     def test_without_a_declared_motion_opening_ordinary_openings_remain_available(self):
         for mode in ['camera','disabled','without_opening']:

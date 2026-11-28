@@ -2039,7 +2039,7 @@
         },
         "prompt_en": {
           "default": "",
-          "maxLength": 2500,
+          "maxLength": 10000,
           "title": "Prompt En",
           "type": "string"
         },

@@ -16,13 +16,13 @@ MiniMax H3 esterno.
 [note sulle dipendenze](THIRD-PARTY-NOTICES.md).
 
 
-## Versione stabile 1.1.0
+## Versione stabile 1.1.1
 
-Schede oggetto e mapping espliciti delle guide Video, con una sola apertura dichiarata.
-Utilizzo manuale degli export MP4 e `_compiler.txt` di **Stage dalla versione 0.9.0**.
-Prompt e snapshot già salvati restano intatti.
+Corretti i falsi rifiuti di ambienti e summary con guide movimento. Prompt guida
+fino a 10.000 caratteri, contatore e diagnostica precisi. Utilizzo manuale di
+Stage dalla v0.9.0; versioni salvate conservate.
 
-[Note di rilascio](docs/RELEASE-1.1.0-IT.md) · [Changelog](CHANGELOG-IT.md) · [Guida Stage](docs/STAGE-IT.md) · [Schede oggetto](docs/OBJECT-SHEET-IT.md)
+[Note di rilascio](docs/RELEASE-1.1.1-IT.md) · [Changelog](CHANGELOG-IT.md) · [Guida Stage](docs/STAGE-IT.md) · [Schede oggetto](docs/OBJECT-SHEET-IT.md)
 
 ## Scaricamento e installazione
 

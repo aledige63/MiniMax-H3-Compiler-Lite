@@ -1,5 +1,9 @@
 // English UI catalog. Keys are Italian application strings, with placeholders for values.
 export const english = {
+  "Prompt guida · inglese": "Guide prompt · English",
+  "{0} / {1} caratteri · limite del Compiler": "{0} / {1} characters · Compiler limit",
+  "· Limite superato: accorcia il testo guida per compilare.": "· Limit exceeded: shorten the guide prompt to compile.",
+  "«{field}» può contenere al massimo {limit} caratteri.": "“{field}” can contain at most {limit} characters.",
   "Scarto della proposta in corso…": "Discarding proposal…",
   "Proposta scartata. La descrizione attuale è conservata.": "Proposal discarded. The current description is preserved.",
   "Scarto non riuscito:": "Could not discard:",
@@ -1504,6 +1508,7 @@ export const english = {
 };
 
 export const serverTemplates = [
+  "«{field}» può contenere al massimo {limit} caratteri.",
   "Richiesta — riferimenti non disponibili nel cut: {0}. Controlla le associazioni oppure scegli un richiamo dal menu #.",
   "Compila il campo «{field}».",
   "Completa la definizione di Subject {subject} o la descrizione della sua Picture identificativa.",

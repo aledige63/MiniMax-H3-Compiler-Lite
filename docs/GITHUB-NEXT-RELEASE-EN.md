@@ -1,54 +1,50 @@
-# MiniMax H3 Compiler Lite 1.1.0
+# MiniMax H3 Compiler Lite 1.1.1
 
-November 26, 2026 · stable release · MIT, copyright (c) 2026 aledige.
+November 28, 2026 · stable release · MIT, copyright (c) 2026 aledige.
 
-## Changes since 1.0.0
+## Fixes since 1.1.0
 
-- **Object sheet · multiple views** consolidates repeated depictions of one object
-  into one description. Whole original image, Compact/Medium/Full, separate cache,
-  explicit proposal application and no automatically created Subjects.
-- Motion guides explicitly bind Subject appearance to Pictures/continuity and
-  position, orientation and trajectory to the Video proxy. Each Subject replaces
-  its proxy from first appearance; proxy shapes are not additional scene objects.
-- The guide’s declared opening is authoritative. Recognized second openings in
-  actions or the summary are rejected without rewriting or hidden retries.
-- README and launcher guides explicitly require local/remote Ollama with installed
-  models, or an OpenAI API key. Text and verified vision models are required.
+- Requested environments/backgrounds and environment Pictures/Subjects can extend
+  motion guides without false summary rejections. Summaries may faithfully recap
+  the declared opening. The structural duplicate-opening check only targets
+  actions directly naming mapped Subjects; it is not full semantic/geometric validation.
+- Guide prompts accept **10,000 characters per guide**, up from 2,500. This is
+  a Compiler limit, not a MiniMax requirement. Live Unicode counter, editing
+  warning and IT/EN validation identify the field and limit.
+- Active guides totalling over 2,500 characters request 16,384 Ollama context
+  tokens instead of 8,192. Response budget is unchanged: the program assembles
+  each verbatim guide once rather than regenerating its text.
 
-## Using output from Stage 0.9.0 onward
+## Stage output from v0.9.0 onward
 
-With **Stage 0.9.0**, use the exported MP4 together with **Prompt for MiniMax
-Compiler**, saved as `_compiler.txt`. Add the MP4 as a Video guide, select and
-enable its role, map every figure to its Subject, and paste only the narrative
-body into **Guide prompt · English** (maximum 2,500 characters).
-A mannequin and a box can guide a person and a vehicle whose appearance comes
-from their own Pictures. The environment remains a separate reference.
-Connect the file to the matching Video slot in the external H3 workflow too.
-
-This is a usable manual workflow. This release does not implement a joint
-MP4/TXT/JSON importer and does not execute Stage or MiniMax H3.
-Guide: [STAGE-EN](STAGE-EN.md). Stage: https://github.com/aledige63/Stage/releases/tag/v0.9.0.
+Manually use the MP4 and **Prompt for MiniMax Compiler** (`_compiler.txt`). Add
+and enable the Video guide, select its role, map every figure using its actual
+proxy name (for example `blue vehicle blockout`), and paste the narrative into
+Guide prompt. Replacing the file or text does not rename mappings automatically:
+review and confirm them before compiling. An Environment Subject can use a
+separate Picture. See [STAGE-EN](STAGE-EN.md). No joint MP4/TXT/JSON importer or
+H3 execution is included. An external trial using a recognizable vehicle blockout
+worked well; this does not guarantee universal trajectory fidelity.
 
 ## Preservation and validation
 
-Saved prompts, manual versions, snapshots, associations and files are preserved.
-New instructions apply only to new analyses/compilations. No SQLite migration
-or automatic model download. Version 1.0.0 and older tags/ZIPs stay unchanged.
+No SQLite migration. Saved prompts, manual versions, snapshots and media stay
+intact; fixes apply to new compilations. Older tags, releases and ZIPs are
+preserved; private history remains separate.
 
-Local runtime checks: 438 Python tests ran (one skipped), 114 JavaScript tests,
-DTO schema, dependencies and data/media integrity after a Mac restart. The public
-copy also includes an independent packaging check. Automated tests use synthetic
-archives and simulated responses without real inference.
-The user’s external Stage/H3 trial with a corrected prompt improved the output,
-with some trajectory approximation remaining. This is not a guarantee of H3
-geometric fidelity or acceptance of the new automatic LLM path.
-A fresh native Windows installation of this ZIP has not been repeated.
+Runtime checks: 443 Python tests (one skipped on Mac), 116 JavaScript tests,
+schema, dependencies and integrity after a Mac restart. The public copy adds an
+independent packaging check. Simulated responses include 2,512- and 10,000-character
+guides; no real inference was run for the release. A fresh native Windows
+installation of this ZIP has not been repeated.
 
-## Downloads and upgrading
+## Installation and upgrading
 
-Windows 11 x64: extract into a new writable local folder and run `Avvia.cmd`
-with Python 3.12 x64 installed. Save edits, stop the old server and create a
-verified backup first. Preserve the data archive or exact `--data-dir` path.
-Do not overwrite the old code folder. Mac Apple Silicon runs from source with
-Python 3.12; no new Mac ZIP. Python, Ollama, models and API keys are not bundled.
-Linux is excluded. Verify downloads against `SHA256SUMS.txt`.
+Windows 11 x64 requires Python **3.12 x64** with pip and the `py` launcher.
+Extract into a new writable local folder and run `Avvia.cmd`. Save edits, stop
+the old server and create a verified backup first. Retain the data archive or
+exact `--data-dir`; do not overwrite the old code folder. Mac Apple Silicon
+runs from source with Python 3.12; no new Mac ZIP. Local/remote Ollama with
+installed models or an OpenAI API key is required; configure text and vision.
+Python, Ollama, models and API keys are not bundled. Linux is excluded.
+Verify downloads against `SHA256SUMS.txt`.

@@ -16,13 +16,13 @@ H3 workflow.
 [dependency notices](THIRD-PARTY-NOTICES.md).
 
 
-## Stable version 1.1.0
+## Stable version 1.1.1
 
-Object sheets and explicit Video-guide bindings, with a single declared opening.
-Use MP4 and `_compiler.txt` output from **Stage 0.9.0 onward** through the manual
-guide workflow. Saved prompts and snapshots stay intact.
+Fixed environment/summary false rejections with motion guides. Guide prompts
+accept 10,000 characters with a live counter and precise validation. Manual
+Stage output from v0.9.0 remains supported; saved versions stay intact.
 
-[Release notes](docs/RELEASE-1.1.0-EN.md) · [Changelog](CHANGELOG.md) · [Stage guide](docs/STAGE-EN.md) · [Object sheets](docs/OBJECT-SHEET-EN.md)
+[Release notes](docs/RELEASE-1.1.1-EN.md) · [Changelog](CHANGELOG.md) · [Stage guide](docs/STAGE-EN.md) · [Object sheets](docs/OBJECT-SHEET-EN.md)
 
 ## Download and install
 

@@ -167,6 +167,7 @@ FIELD_LABELS = {
     "active_units": "Personaggi e unità della scena", "pictures": "Immagini · Picture",
     "dialogues": "Dialoghi nativi", "audio_references": "Audio e trascrizione",
     "delivery": "Tipo di parlato", "role": "Ruolo", "placement": "Quando applicare la regia",
+    "prompt_en": "Prompt guida · inglese",
 }
 
 
@@ -199,6 +200,8 @@ def validation_messages(error, raw=None):
             message = detail["msg"]
         elif field and detail["type"] in {"missing", "string_too_short"}:
             message = f"Compila il campo «{field}»."
+        elif field and detail["type"] == "string_too_long":
+            message = f"«{field}» può contenere al massimo {detail['ctx']['max_length']} caratteri."
         elif field and detail["type"] in {"greater_than", "greater_than_equal", "less_than", "less_than_equal"}:
             operator, key = {
                 "greater_than": ("maggiore di", "gt"), "greater_than_equal": ("maggiore o uguale a", "ge"),

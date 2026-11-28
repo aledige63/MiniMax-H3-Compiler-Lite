@@ -1,4 +1,5 @@
 {
+  "guide_prompt_max_chars": 10000,
   "source": "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md#43-camera-motion-motion-type--amplitude--speed",
   "framing": [
     {

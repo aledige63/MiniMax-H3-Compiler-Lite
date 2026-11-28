@@ -4,6 +4,7 @@ import unittest
 from pydantic import ValidationError
 
 from app.domain import CompileInput
+from app.direction import GUIDE_PROMPT_MAX_CHARS
 from app.validation import validation_messages
 import test_api as api_fixtures
 from test_picture_registry import catalogue_input
@@ -37,6 +38,20 @@ class ValidationMessageTests(unittest.TestCase):
         with self.assertRaises(ValidationError) as caught:
             CompileInput.model_validate(raw)
         self.assertTrue(any("Durata dichiarata" in message and "15" in message for message in validation_messages(caught.exception, raw)))
+
+    def test_oversized_guide_names_the_prompt_field_and_limit_not_the_uploaded_file(self):
+        raw = catalogue_input()
+        raw['videos']=[dict(id='v1',slot=1,name='New guide.mp4',role='camera',duration_s=8,
+            file_exists=True,confirmed=True,linked_to_h3=True,
+            guidance=dict(enabled=True,prompt_en='x'*(GUIDE_PROMPT_MAX_CHARS+12)))]
+        before=copy.deepcopy(raw)
+        with self.assertRaises(ValidationError) as caught:
+            CompileInput.model_validate(raw)
+        self.assertEqual(validation_messages(caught.exception,raw),[
+            f'Video 1 · New guide.mp4 — «Prompt guida · inglese» può contenere al massimo {GUIDE_PROMPT_MAX_CHARS} caratteri.'])
+        self.assertEqual(raw,before)
+        raw['videos'][0]['guidance']['prompt_en']='x'*GUIDE_PROMPT_MAX_CHARS
+        CompileInput.model_validate(raw)
 
     def test_malformed_fields_return_validation_errors_instead_of_server_exceptions(self):
         for patch in [
