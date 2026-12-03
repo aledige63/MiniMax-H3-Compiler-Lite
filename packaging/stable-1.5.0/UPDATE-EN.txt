@@ -1,0 +1,10 @@
+Updates from 1.5.0 onward
+On the host computer open Settings > Updates in the Compiler.
+Press Check for updates, read the notes and confirm Update to version.
+Save work in other browsers too. The current page saves its local changes.
+Keep the page and Avvia window open: download, verification, backup and restart
+are assisted. Keep using the same Avvia in the original folder.
+If reconnection takes longer, use Retry connection instead of installing again.
+Data and previous versions are retained. Read AGGIORNAMENTI-EN.md.
+First installation requires the platform package and Python 3.12;
+an assisted transition from 1.1.1 is not provided.

@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
+from app.camera_optics import CameraOptics, CameraFocus, optics_instruction, focus_instruction, validate_focus
 
 OPTIONS = json.loads(Path(__file__).with_name('static').joinpath('direction-options.json').read_text(encoding='utf-8'))
 GUIDE_PROMPT_MAX_CHARS = OPTIONS['guide_prompt_max_chars']  # Limite del Compiler, non MiniMax.
@@ -37,6 +38,7 @@ def camera_instruction(camera):
         phrases.append(f'The camera {motion}.')
     if camera.subject and not camera.framing:
         phrases.append(f"The camera targets {context['target']}.")
+    phrases.extend(filter(None, [optics_instruction(camera.optics), focus_instruction(camera.focus)]))
     return ' '.join(phrases)
 
 
@@ -54,6 +56,8 @@ class CameraDirection(DirectionDTO):
     placement: Literal['as_requested','throughout','opening','during_dialogue','after_dialogue'] = 'as_requested'
     dialogue_id: str | None = None
     notes: str = Field(default='',max_length=1200)
+    optics: CameraOptics | None = Field(default=None, exclude_if=lambda value: value is None or not value.active)
+    focus: CameraFocus | None = Field(default=None, exclude_if=lambda value: value is None or not value.active)
 
     @model_validator(mode='after')
     def valid_choices(self):
@@ -71,7 +75,8 @@ class CameraDirection(DirectionDTO):
 
     @property
     def active(self):
-        return bool(self.framing or self.angle or self.movement or self.notes.strip())
+        return bool(self.framing or self.angle or self.movement or self.notes.strip()
+            or self.optics and self.optics.active or self.focus and self.focus.active)
 
     def context(self):
         value={key:next(v['en'] for v in OPTIONS[key] if v['value']==getattr(self,key)) for key in ['framing','angle','movement','amplitude','speed'] if getattr(self,key)}
@@ -79,6 +84,8 @@ class CameraDirection(DirectionDTO):
         if self.subject:value['target']=f'<Subject {self.subject}>'
         if self.dialogue_id:value['dialogue_id']=self.dialogue_id
         if self.notes.strip():value['notes']=self.notes
+        if self.optics and self.optics.active:value['optics']=self.optics.model_dump(exclude_none=True)
+        if self.focus and self.focus.active:value['focus']=self.focus.model_dump(exclude_none=True)
         return value
 
 
@@ -174,6 +181,10 @@ def validate_direction(data):
     units={u.subject for u in data.included_units}
     dialogues={d.id for d in data.dialogues}|{a.id for a in data.audio_references if a.role=='speech'}
     camera=data.camera
+    if camera:
+        validate_focus(camera, {u.subject: u for u in data.included_units})
+        if camera.focus and camera.focus.duration_s is not None and camera.focus.duration_s > (data.declared_duration_s or 15):
+            raise PydanticCustomError('direction_error', 'Il cambio di fuoco deve terminare entro la durata utile del cut. Rivedi inizio e durata.')
     if camera and camera.active:
         if camera.subject is not None and camera.subject not in units:
             raise PydanticCustomError('direction_error','Il destinatario della camera deve essere un Subject attivo.')

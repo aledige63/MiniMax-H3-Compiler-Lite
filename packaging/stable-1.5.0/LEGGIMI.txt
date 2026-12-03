@@ -1,0 +1,42 @@
+MiniMax H3 Compiler Lite 1.5.0 — Windows x64 / Mac Apple Silicon
+MIT — Copyright (c) 2026 aledige
+English: README-EN.txt
+
+PRIMA INSTALLAZIONE
+Installare separatamente Python 3.12 nativo a 64 bit con pip. Windows richiede
+anche il launcher py. Estrarre il pacchetto della propria piattaforma in una
+cartella locale nuova, scrivibile e fuori da cartelle sincronizzate.
+Windows 11 x64: aprire Avvia.cmd. Mac Apple Silicon: aprire Avvia.command.
+Al primo avvio servono Internet per installare le dipendenze di requirements.lock.
+Lasciare aperta la finestra di Avvia; il browser si apre quando il server è pronto.
+
+FUNZIONI AI
+Configurare in Impostazioni Ollama locale/remoto con modelli già installati,
+oppure una chiave API OpenAI. Scegliere modello testo e vision e verificare
+il vision. Chiamate OpenAI con eventuali costi separati. Python, modelli e chiavi
+non sono inclusi; l'aggiornatore non scarica modelli o pesi.
+
+AGGIORNAMENTI SUCCESSIVI
+Impostazioni > Aggiornamenti > Cerca aggiornamenti. Leggere le novità e
+confermare Aggiorna alla versione. Salvare anche il lavoro negli altri browser.
+Lasciare aperte pagina e finestra di Avvia: download, verifica, backup e riavvio
+sono assistiti. Continuare a usare lo STESSO Avvia della cartella iniziale.
+Non eliminare quella cartella o copiare i dati tra le versioni.
+La procedura è in AGGIORNAMENTI-IT.md. Se il collegamento tarda, usare Riprova
+collegamento: non ripete l'installazione. La 1.5.0 introduce questa funzione
+per gli aggiornamenti futuri; non c'è un passaggio assistito dalla 1.1.1.
+
+DATI
+Windows: %LOCALAPPDATA%\MiniMax H3 Compiler Lite\data
+Mac: ~/Library/Application Support/MiniMax H3 Compiler Lite/data
+Un eventuale --data-dir esplicito viene mantenuto dagli aggiornamenti.
+Prompt, progetti, versioni, file e impostazioni restano conservati.
+
+GUIDE E LIMITI
+GUIDA-1.5.0-IT.md: uso delle tre schede Regia, arricchimento e abbigliamento.
+RELEASE-1.5.0-IT.md: novità e verifiche. WINDOWS-CHECK-IT.txt / MAC-CHECK-IT.txt:
+collaudo iniziale. Il Compiler prepara testo; il workflow video H3 è esterno.
+Stage 0.9.0 MP4/_compiler.txt utilizzabile manualmente, guida entro 10000 caratteri.
+Atmosfera dedicata e importatore Stage automatico non inclusi.
+Verificare SHA256SUMS.txt. Manifesti, licenza e note esterne inclusi.
+Release stabile 1.5.0. Consultare note e guide prima dell’uso.

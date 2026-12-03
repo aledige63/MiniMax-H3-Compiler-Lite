@@ -8,10 +8,11 @@ export function selectedAnalysis(picture = {}, options) {
   return settings;
 }
 
-export const sheetAnalysisKinds = new Set(['image_character_sheet', 'image_object_sheet']);
+export const sheetAnalysisKinds = new Set(['image_character_sheet', 'image_object_sheet', 'image_outfit_sheet']);
 
 export function sheetAnalysisSupported(picture, options, kind) {
   const category = selectedAnalysis(picture, options).category;
+  if (kind === 'image_outfit_sheet') return ({outfit:['clothing','accessory'],shoes:['footwear'],appearance:['clothing','footwear','accessory']}[picture?.role]||[]).includes(category);
   if (kind === 'image_object_sheet') return ['object','appearance'].includes(picture?.role) && category === 'held_item';
   if (kind === 'image_character_sheet') return ['identity','appearance'].includes(picture?.role) && category === 'character';
   return false;

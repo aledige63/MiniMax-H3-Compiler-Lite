@@ -577,6 +577,7 @@ class Repository(LibraryOperations, ShotLibraryOperations, SubjectOperations, Ar
                 job_id = action(state)
             finally:
                 self._transaction_db = None
+            self._validate_catalogue_names(db, state)
             self._sync_catalogue(db, state, previous, state['project_id'])
             old_audio = {a['id']: a for a in previous['draft_input'].get('audio_references', [])}
             for audio in state['draft_input'].get('audio_references', []):

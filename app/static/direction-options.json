@@ -106,7 +106,7 @@
       "value": "static",
       "label": "Camera fissa",
       "en": "holds a static shot",
-      "hint": "Camera e obiettivo fermi."
+      "hint": "La camera resta ferma; il fuoco può cambiare se richiesto."
     },
     {
       "value": "zoom_in",
@@ -230,6 +230,43 @@
       "en": "with large amplitude",
       "hint": ""
     }
+  ],
+  "optics_lens": [
+    {"value":"wide","label":"Grandangolare","en":"wide-angle field of view"},
+    {"value":"normal","label":"Normale","en":"normal field of view"},
+    {"value":"tele","label":"Teleobiettivo","en":"telephoto field of view"}
+  ],
+  "optics_character": [
+    {"value":"neutral","label":"Neutro","en":"neutral"},
+    {"value":"vintage","label":"Vintage morbido","en":"soft vintage"},
+    {"value":"anamorphic","label":"Anamorfico","en":"anamorphic"}
+  ],
+  "camera_look": [
+    {"value":"digital","label":"Digitale pulita","en":"clean digital"},
+    {"value":"cinematic","label":"Cinematografica morbida","en":"soft cinematic"},
+    {"value":"film","label":"Pellicola · grana fine","en":"fine-grain film"}
+  ],
+  "depth_of_field": [
+    {"value":"deep","label":"Ampia","en":"deep"},
+    {"value":"medium","label":"Media","en":"moderate"},
+    {"value":"shallow","label":"Ridotta","en":"shallow"},
+    {"value":"very_shallow","label":"Molto ridotta","en":"very shallow"}
+  ],
+  "focus_mode": [
+    {"value":"subject","label":"Mantieni sul soggetto","en":"keep the subject in focus"},
+    {"value":"plane","label":"Piano di fuoco fisso","en":"fixed focus plane"},
+    {"value":"rack","label":"Cambio di fuoco","en":"rack focus"}
+  ],
+  "focus_detail": [
+    {"value":"subject","label":"Intero soggetto","en":"the subject"},
+    {"value":"face","label":"Volto","en":"the face"},
+    {"value":"eyes","label":"Occhi","en":"the eyes"},
+    {"value":"as_requested","label":"Come descritto nella richiesta","en":"the requested detail"}
+  ],
+  "focus_speed": [
+    {"value":"slow","label":"Lenta","en":"at a slow pace"},
+    {"value":"normal","label":"Media","en":"at a moderate pace"},
+    {"value":"fast","label":"Rapida","en":"at a fast pace"}
   ],
   "speed": [
     {

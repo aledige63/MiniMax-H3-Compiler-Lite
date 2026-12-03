@@ -34,7 +34,10 @@ class M6Base(unittest.TestCase):
         self.cut=self.client.get('/api/workspace').json()['id'];self.setup_cut()
     def tearDown(self):self.fake.release.set();self.client.__exit__(None,None,None);self.temp.cleanup()
     def view(self):return self.client.get(f'/api/cuts/{self.cut}').json()
-    def cmd(self,**kw):return dict(command_id=str(uuid4()),expected_revision=self.view()['revision'],**kw)
+    def cmd(self,**kw):
+        if kw.get('kind') in {'picture', 'unit'} and 'reference_id' not in kw:
+            kw.setdefault('name', f"Fixture {kw['kind']} {uuid4()}")
+        return dict(command_id=str(uuid4()),expected_revision=self.view()['revision'],**kw)
     def save(self,raw):
         response=self.client.put(f'/api/cuts/{self.cut}/draft',json=self.cmd(input=raw));self.assertEqual(response.status_code,200,response.text);return response.json()
     def setup_cut(self):
@@ -343,8 +346,8 @@ class M6AccessTests(unittest.TestCase):
         from app.access import Access
         with tempfile.TemporaryDirectory() as folder:
             repo=Repository(folder);Access(repo).set_password('synthetic-password-for-tests')
-            app=create_app(folder,FakeOllama(),lan=True,allowed_hosts=['workstation.local'])
-            with TestClient(app,base_url='http://workstation.local:8767',client=('10.0.0.40',5000)) as c:
+            app=create_app(folder,FakeOllama(),lan=True,allowed_hosts=['mac.local'])
+            with TestClient(app,base_url='http://mac.local:8767',client=('192.168.1.40',5000)) as c:
                 for path in ['/api/exports/missing/txt','/api/exports/missing/print']:
                     self.assertEqual(c.get(path).status_code,401)
                 self.assertEqual(c.post('/api/trash/purge',json={}).status_code,401)

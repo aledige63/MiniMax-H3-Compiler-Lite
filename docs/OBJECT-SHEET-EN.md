@@ -1,6 +1,9 @@
 # Object sheets: one description from multiple views
 
-Available from release **1.1.0**. [Italiano](OBJECT-SHEET-IT.md).
+For garments, footwear and accessories use [Clothing · multiple views](OUTFIT-SHEET-EN.md), without changing the role to Object.
+
+Local update dated **November 26, 2026**, after release 1.0.0.
+Not included in the published ZIPs. [Italiano](OBJECT-SHEET-IT.md).
 
 A Picture can contain repeated depictions of the same object, such as a vehicle
 seen from the front, rear, sides, above and in detail. **Object sheet · multiple
@@ -46,5 +49,9 @@ is required.
 Checks use synthetic images and simulated responses: no real inference on the
 attached image and no H3 trial. Do not use this mode to automatically recognize
 or associate different objects appearing in the same sheet.
+
+The Mac backend was aligned after a verified backup, preserving all 24 database
+tables and 125 media files. Save any open edits before refreshing the browser
+to load the new selector.
 
 [Description workflow](DESCRIPTION-WORKFLOW-EN.md) · [Character sheets](CHARACTER-SHEET-EN.md)

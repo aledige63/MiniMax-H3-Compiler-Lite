@@ -155,3 +155,12 @@ test('an older polling response cannot resurrect a proposal after discard',()=>{
   c.mergePolledView({id:'cut',revision:4,assistance_jobs:[job('new')]});
   assert.equal(c.workspace,workspace);assert.equal(c.workspace.assistance_jobs[0].discarded,true);
 });
+
+test('la scheda abbigliamento è una modalità distinta con etichetta inglese',()=>{
+  const picture={id:'p',role:'outfit'},analysis={category:'clothing',level:'compact',attribute:'',view:''};
+  const jobs=[{id:'one',target_id:'p',kind:'image_analyze',status:'succeeded',analysis},
+    {id:'sheet',target_id:'p',kind:'image_outfit_sheet',status:'succeeded',analysis}];
+  const view=pictureProposalView(jobs,picture,options,'image_outfit_sheet');assert.equal(view.current.id,'sheet');
+  jobs.at(-1).discarded=true;assert.equal(pictureProposalView(jobs,picture,options,'image_outfit_sheet').current,null);
+  setUiLanguage('en');try{assert.equal(pictureTaskLabel('image_outfit_sheet'),'Clothing · multiple views');}finally{setUiLanguage('it');}
+});

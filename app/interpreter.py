@@ -14,16 +14,23 @@ from pydantic import ValidationError
 from app.compiler import StructuralError, render
 from app.direction import guide_key, guide_opening
 from app.shots import marked_request, shot_cues
+from app.inline_direction import request_segments
 from app.domain import CompileInput, CompileResult, Metrics
 from app.narrative import NarrativePlan, response_schema
 from app.voice import voice_phrases, voice_sources, voice_translations
 from app.physical import detail_entries
 from app.scale import scale_entries
+from app.camera_notes import camera_note_context
 
 SYSTEM_PROMPT = Path(__file__).with_name("prompts").joinpath("interpreter.txt").read_text(encoding='utf-8')
 # No personal model is preselected in a fresh installation. Keep the empty
 # string compatible with existing settings/health DTOs; saved choices win.
 DEFAULT_TEXT_MODEL = ""
+# The full system instructions alone now approach 8k tokens. The old 8192
+# window could leave only 142 tokens for output despite num_predict=1200.
+# This is request-local: do not change the user's Ollama/server configuration.
+TEXT_CONTEXT_TOKENS = 16384
+TEXT_OUTPUT_TOKENS = 1200
 INFERENCE_LOCK = threading.Lock()
 
 
@@ -84,6 +91,8 @@ def model_context(data: CompileInput) -> dict:
         context['voice_directions'] = directions
     if voice_translations(data):
         context['voice_tones_to_translate'] = voice_translations(data)
+    if camera_note_context(data):
+        context['camera_notes_to_translate'] = camera_note_context(data)
     if data.continuity.seamless: context['continuity']['seamless'] = True
     continuation = next((v for v in data.active_videos if v.id == data.continuity.video_id), None)
     if continuation:
@@ -93,6 +102,7 @@ def model_context(data: CompileInput) -> dict:
                              'duration_s': v.duration_s} for v in data.active_videos]
     if data.camera and data.camera.active:
         context['camera_direction'] = dict(data.camera.context(), id='main', placeholder='{{camera:main}}')
+        context['camera_direction'].pop('notes', None)
     guides=[]
     for kind, refs in [('picture',data.active_picture_guides),('video',data.active_video_guides)]:
         for ref in refs:
@@ -117,8 +127,21 @@ def model_context(data: CompileInput) -> dict:
         context["request"] = marked_request(data.request, cues)
         context["shot_sequence"] = [
             dict(id=cue["id"], placeholder="{{shot:" + cue["id"] + "}}",
-                 at_s=cue["at_s"], has_camera_preset=cue["preset"] is not None,
-                 camera_notes=cue["preset"].camera.notes if cue["preset"] else "") for cue in cues]
+                 at_s=cue["at_s"], has_camera_preset=cue["preset"] is not None) for cue in cues]
+    segments = request_segments(data)
+    if segments:
+        for segment in segments:
+            for event in segment['events']:
+                if 'camera' in event:
+                    event['camera'].pop('notes', None)
+                # La frase temporale appartiene al renderer. I valori numerici
+                # rimangono disponibili soltanto per stimare la durata utile.
+                event.pop('timing_en', None)
+        context['request_segments'] = segments
+        # La prosa rimane divisa dagli stessi confini della richiesta; le scelte
+        # standard non sono riscritte dal modello e gli Shot sono assemblati dal programma.
+        context.pop('shot_sequence', None)
+        context.pop('request', None)
     return context
 
 
@@ -177,8 +200,6 @@ class OllamaClient:
         fingerprint = input_hash(data)
         data = data.effective()
         context = json.dumps(model_context(data), ensure_ascii=False, separators=(",", ":"))
-        guide_chars = sum(len(ref.guidance.prompt_en) for ref in data.active_video_guides + data.active_picture_guides)
-        context_tokens = 16384 if guide_chars > 2500 else 8192
         metrics = dict(model=model, digest="", inference_calls=0, input_hash=fingerprint,
                        input_chars=len(SYSTEM_PROMPT) + len(context), queue_s=0.0, wall_s=0.0)
         start = time.perf_counter()
@@ -197,14 +218,22 @@ class OllamaClient:
                     "messages": [{"role": "system", "content": SYSTEM_PROMPT},
                                  {"role": "user", "content": context}],
                     "format": response_schema(data),
-                    "options": {"num_ctx": context_tokens, "num_predict": 1200, "temperature": 0},
+                    "options": {"num_ctx": TEXT_CONTEXT_TOKENS, "num_predict": TEXT_OUTPUT_TOKENS, "temperature": 0},
                 })
             for field, source in (("load_s", "load_duration"), ("prompt_eval_s", "prompt_eval_duration"),
                                   ("eval_s", "eval_duration"), ("total_s", "total_duration")):
                 metrics[field] = response[source] / 1e9 if source in response else None
             metrics.update(prompt_tokens=response.get("prompt_eval_count"),
                            output_tokens=response.get("eval_count"), done_reason=response.get("done_reason"))
-            if response.get("done_reason") == "length" or response.get("done") is not True:
+            if response.get("done_reason") == "length":
+                prompt_tokens, output_tokens = response.get('prompt_eval_count'), response.get('eval_count')
+                if (type(prompt_tokens) is int and type(output_tokens) is int
+                        and prompt_tokens + output_tokens >= TEXT_CONTEXT_TOKENS):
+                    raise OllamaError('context_exhausted',
+                        'Lo spazio disponibile per leggere la richiesta e completare la risposta è esaurito. Nessuna proposta completa è stata generata.')
+                raise OllamaError('truncated_response',
+                    'Il modello ha raggiunto il limite di risposta prima di completare il prompt. Nessuna proposta completa è stata generata.')
+            if response.get("done") is not True:
                 raise OllamaError("truncated_response")
             message = response.get("message")
             if not isinstance(message, dict):

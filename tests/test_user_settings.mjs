@@ -79,3 +79,11 @@ test('la password attuale accompagna la modifica e il nuovo csrf viene applicato
   assert.equal(f.changes[0].csrf,'new-csrf');
   assert.equal(f.$('current-password').value,'');assert.equal(f.$('new-password').value,'');
 });
+
+test('l’aggiornamento può riconoscere connessioni e password locali non salvate senza applicarle',async()=>{
+ const f=fixture();await f.api.load();assert.equal(f.api.hasUnsavedChanges(),false);
+ f.$('openai-key').value='pending-key';assert.equal(f.api.hasUnsavedChanges(),true);
+ f.$('openai-key').value='';f.$('new-password').value='pending-password';assert.equal(f.api.hasUnsavedChanges(),true);
+ f.$('new-password').value='';f.$('ollama-url').value='http://changed:11434';assert.equal(f.api.hasUnsavedChanges(),true);
+ assert.equal(f.calls.filter(c=>c.body).length,0);
+});

@@ -1,6 +1,9 @@
 # Scheda oggetto: una descrizione da più viste
 
-Disponibile dalla release **1.1.0**. [English](OBJECT-SHEET-EN.md).
+Per capi, scarpe e accessori usa ora [Abbigliamento · più viste](OUTFIT-SHEET-IT.md), senza cambiare il ruolo in Oggetto.
+
+Aggiornamento locale del **26 novembre 2026**, successivo alla release 1.0.0.
+Non è incluso negli ZIP già pubblicati. [English](OBJECT-SHEET-EN.md).
 
 Una Picture può contenere più raffigurazioni dello stesso oggetto: ad esempio
 un veicolo visto davanti, dietro, di lato, dall’alto e in dettaglio. La nuova
@@ -48,5 +51,9 @@ non serve una migrazione SQLite.
 Verifiche con immagini sintetiche e risposte simulate: nessuna inferenza reale
 sull’immagine allegata, nessuna prova H3. Per un foglio contenente oggetti
 diversi non usare questa modalità come riconoscimento o associazione automatica.
+
+Backend Mac allineato dopo backup verificato, senza modifiche alle 24 tabelle
+o ai 125 file media conservati. Salvare eventuali edit aperti prima di aggiornare
+la pagina del browser per caricare il nuovo selettore.
 
 [Flusso Descrizione](DESCRIPTION-WORKFLOW-IT.md) · [Character sheet](CHARACTER-SHEET-IT.md)

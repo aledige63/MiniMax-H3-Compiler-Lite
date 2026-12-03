@@ -219,7 +219,8 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(request.call_args_list[1].args[0], "/api/chat")
         payload = request.call_args_list[1].args[1]
         self.assertFalse(payload["think"])
-        self.assertEqual(payload["options"]["num_ctx"], 8192)
+        self.assertEqual(payload["options"]["num_ctx"], 16384)
+        self.assertEqual(payload["options"]["num_predict"], 1200)
         self.assertNotIn("Sono pronta.", json.dumps(payload))
         self.assertEqual(result.metrics.inference_calls, 1)
         self.assertEqual(result.metrics.digest, "sha256:test")
@@ -240,6 +241,33 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(result.error_code, expected)
             self.assertEqual(result.status, "error")
             self.assertEqual(request.call_count, 2)
+
+    def test_context_limit_is_distinct_from_output_limit_without_partial_proposals_or_retry(self):
+        cases = [(16242, 142, 'context_exhausted', 'spazio disponibile'),
+                 (8050, 1200, 'truncated_response', 'limite di risposta'),
+                 (None, None, 'truncated_response', 'limite di risposta')]
+        for prompt_tokens, output_tokens, code, message in cases:
+            with self.subTest(code=code, prompt_tokens=prompt_tokens):
+                reply = response('private incomplete model prose', reason='length')
+                reply.update(prompt_eval_count=prompt_tokens, eval_count=output_tokens)
+                result, request = self.run_client(reply)
+                self.assertEqual(result.error_code, code)
+                self.assertIn(message, result.issues[0])
+                self.assertNotIn('private', result.issues[0])
+                self.assertIsNone(result.prompt)
+                self.assertFalse(result.confirmation_allowed)
+                self.assertEqual(result.metrics.inference_calls, 1)
+                self.assertEqual(request.call_count, 2)
+
+    def test_request_that_used_all_of_the_old_window_has_room_for_a_complete_response(self):
+        reply = response()
+        reply.update(prompt_eval_count=8050, eval_count=142)
+        result, request = self.run_client(reply)
+        self.assertEqual(result.status, 'proposal')
+        options = request.call_args_list[1].args[1]['options']
+        self.assertGreaterEqual(options['num_ctx'] - 8050, options['num_predict'])
+        self.assertEqual(result.metrics.prompt_tokens, 8050)
+        self.assertEqual(result.metrics.output_tokens, 142)
 
     def test_uninstalled_model_has_zero_inferences(self):
         client = OllamaClient()

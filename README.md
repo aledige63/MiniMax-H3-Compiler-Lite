@@ -16,13 +16,16 @@ H3 workflow.
 [dependency notices](THIRD-PARTY-NOTICES.md).
 
 
-## Stable version 1.1.1
+## Stable release 1.5.0
 
-Fixed environment/summary false rejections with motion guides. Guide prompts
-accept 10,000 characters with a live counter and precise validation. Manual
-Stage output from v0.9.0 remains supported; saved versions stay intact.
+Direction blocks at the cursor; lens, rendering and focus controls; four-level
+request enrichment; clothing sheets; unique reference names and library fixes.
+Assisted updates in Settings verify downloads, back up data and test startup
+before switching versions. Dedicated Windows x64 and Mac Apple Silicon ZIPs.
 
-[Release notes](docs/RELEASE-1.1.1-EN.md) · [Changelog](CHANGELOG.md) · [Stage guide](docs/STAGE-EN.md) · [Object sheets](docs/OBJECT-SHEET-EN.md)
+[Download 1.5.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.5.0) ·
+[Quick guide](docs/GUIDA-1.5.0-EN.md) · [Assisted updates](docs/AGGIORNAMENTI-EN.md) ·
+[Release notes](docs/RELEASE-1.5.0-EN.md)
 
 ## Download and install
 
@@ -178,7 +181,7 @@ Working data is separate from the cloned source folder:
 
 Existing data at these paths will reopen. Before switching an existing working
 installation, save changes, stop its server and create a verified backup using
-the [backup and recovery guide](packaging/README-EN.txt). Pass the same
+the [backup and recovery guide](packaging/stable-1.5.0/README-EN.txt). Pass the same
 `--data-dir` explicitly if you use a custom archive. Data stored next to another
 source folder is not imported automatically.
 
@@ -230,11 +233,13 @@ folder. Check saved projects, model choices, versions and an export.
 
 | Topic | English | Italiano |
 |---|---|---|
-| Operation, backup and recovery | [User guide](packaging/README-EN.txt) | [Guida utente](packaging/LEGGIMI.txt) |
-| Dependencies | [Dependency notes](packaging/DEPENDENCIES-EN.txt) | [Note dipendenze](packaging/NOTE-DIPENDENZE.txt) |
+| Operation, backup and recovery | [User guide](packaging/stable-1.5.0/README-EN.txt) | [Guida utente](packaging/stable-1.5.0/LEGGIMI.txt) |
+| Dependencies | [Dependency notes](packaging/stable-1.5.0/DEPENDENCIES-EN.txt) | [Note dipendenze](packaging/stable-1.5.0/NOTE-DIPENDENZE.txt) |
 | Source development and tests | [Development](docs/DEVELOPMENT-EN.md) | [Sviluppo](docs/DEVELOPMENT-IT.md) |
 | Source provenance and scope | [Source notes](docs/SOURCE-COPY-EN.md) | [Ambito sorgenti](docs/SOURCE-COPY-IT.md) |
 
-See the [roadmap](docs/ROADMAP.md) for future Stage integration using its exported
-guide video and matching camera prompt. The method remains to be decided after
-an export trial; it is not implemented in this version.
+Stage 0.9.0 MP4/_compiler.txt output is usable manually: see [Stage](docs/STAGE-EN.md). Automatic combined import remains future work.
+
+## Assisted updates
+
+Settings → Updates checks stable official releases and performs verified backup, copied-data testing and restart. Windows and Mac packages are provided. [Procedure](docs/AGGIORNAMENTI-EN.md).

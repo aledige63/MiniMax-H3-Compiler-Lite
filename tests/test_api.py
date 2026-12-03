@@ -56,6 +56,8 @@ class ApiTests(unittest.TestCase):
 
     def command(self, **extra):
         current = self.client.get("/api/workspace").json()
+        if extra.get('kind') in {'picture', 'unit'} and 'reference_id' not in extra:
+            extra.setdefault('name', f"Fixture {extra['kind']} {uuid4()}")
         if isinstance(extra.get("input"), dict):
             extra["input"] = {"pictures": [], **extra["input"]}
         return {"command_id": str(uuid4()), "expected_revision": current["revision"], **extra}

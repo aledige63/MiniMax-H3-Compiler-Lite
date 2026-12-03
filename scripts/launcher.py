@@ -45,12 +45,18 @@ def check_runtime(root=ROOT):
         raise ValueError('Questo ZIP è destinato a un’altra piattaforma. Estrai il pacchetto corretto.')
 
 
-def setup(root=ROOT):
+def setup(root=ROOT, *, preserve_asr=False):
     """Serialize setup and mark it complete only after pip has verified dependencies."""
     environment = root / '.venv'
     python = environment / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     lock = root / 'requirements.lock'
-    fingerprint = hashlib.sha256(lock.read_bytes() + str(root.resolve()).encode()
+    asr_marker = environment / '.minimax-asr-enabled'
+    preserve_asr = preserve_asr or asr_marker.is_file()
+    requirements = root / 'requirements-asr.txt' if preserve_asr else lock
+    if not requirements.is_file():
+        raise ValueError('Manca la ricetta per conservare le dipendenze opzionali. La versione attuale è conservata.')
+    recipe = lock.read_bytes() + (requirements.read_bytes() + b'ASR-1' if preserve_asr else b'')
+    fingerprint = hashlib.sha256(recipe + str(root.resolve()).encode()
                                  + sys.version.encode()).hexdigest()
     marker = environment / '.minimax-requirements.sha256'
     guard = root / '.bootstrap'
@@ -62,8 +68,10 @@ def setup(root=ROOT):
         venv.EnvBuilder(with_pip=True, clear=False).create(environment)
         print('Installazione dipendenze da PyPI. Al primo avvio serve Internet.', flush=True)
         subprocess.run([str(python), '-X', 'utf8', '-m', 'pip', 'install',
-                        '--disable-pip-version-check', '-r', str(lock)], cwd=root, check=True)
+                        '--disable-pip-version-check', '-r', str(requirements)], cwd=root, check=True)
         subprocess.run([str(python), '-X', 'utf8', '-m', 'pip', 'check'], cwd=root, check=True)
+        if preserve_asr:
+            asr_marker.write_text('1', encoding='utf-8')
         marker.write_text(fingerprint, encoding='utf-8')
     return python
 
@@ -87,6 +95,9 @@ def main(argv=None):
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument('--backup', type=Path, metavar='CARTELLA_NUOVA')
     actions.add_argument('--verify-backup', type=Path, metavar='CARTELLA_BACKUP')
+    parser.add_argument('--host', choices=['127.0.0.1', '0.0.0.0'], default='127.0.0.1')
+    parser.add_argument('--allowed-host', action='append', default=[])
+    parser.add_argument('--install-root', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
         check_runtime()
@@ -94,6 +105,18 @@ def main(argv=None):
             raise ValueError('La porta deve essere fra 1 e 65535.')
         directory = (args.data_dir or default_data_dir()).expanduser().resolve()
         print(f'{APP_NAME}\nDati: {directory}', flush=True)
+        from scripts.update_runtime import Installation, Supervisor
+        installation = Installation(args.install_root or ROOT)
+        selected = installation.current()
+        if args.install_root and selected != ROOT:
+            raise ValueError('Avvio della versione selezionata non valido.')
+        if not args.install_root and selected != ROOT:
+            original = list(sys.argv[1:] if argv is None else argv)
+            return run_child([sys.executable, '-X', 'utf8', str(selected / 'start.py'),
+                              '--install-root', str(ROOT), *original])
+        if not args.backup and not args.verify_backup and not (installation.root / '.git').exists():
+            supervisor = Supervisor(installation, directory, args.port, setup, host=args.host, allowed_hosts=args.allowed_host)
+            return supervisor.run(open_browser=not args.no_browser)
         python = setup()
         if args.backup:
             command = ['-m', 'scripts.backup_workspace', 'create', str(args.backup), '--data-dir', str(directory)]
@@ -101,6 +124,9 @@ def main(argv=None):
             command = ['-m', 'scripts.backup_workspace', 'verify', str(args.verify_backup)]
         else:
             command = ['-m', 'scripts.guided_server', '--port', str(args.port), '--data-dir', str(directory)]
+            command += ['--host', args.host]
+            for name in args.allowed_host:
+                command += ['--allowed-host', name]
             if args.no_browser:
                 command.append('--no-browser')
         return run_child([str(python), '-X', 'utf8', *command])
@@ -110,7 +136,7 @@ def main(argv=None):
         print('Installazione non completata. Controlla Internet e i messaggi qui sopra, poi riavvia.', file=sys.stderr)
     except KeyboardInterrupt:
         print('\nPreparazione interrotta. Puoi riavviare quando vuoi.', file=sys.stderr)
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, RuntimeError) as error:
         print(f'Avvio non riuscito: {error}', file=sys.stderr)
     return 1
 

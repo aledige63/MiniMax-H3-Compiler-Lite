@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.5.0 — 2 December 2026, prepared and unpublished
+
+- Assisted updates in Settings: verification, backup, copied-data trial, restart and recovery; dedicated Mac and Windows packages.
+
+
+- + Direction popup with blue cursor blocks, absolute/relative timing and
+  same-call translated notes; missing notes are reported.
+- Shot setup, Lens and rendering, Focus tabs with conditional controls, depth
+  of field, independent targets and non-repeating focus transitions.
+- Enrich request with four levels, more developed High and integrated creative
+  Maximum; protected originals, editable additions, Apply/Discard. Fixed false
+  rejection of body mentions; potential conflicts and doubts are reported.
+- More output space for long text requests and distinct limit diagnostics.
+  Dialogue performance directions and gesture precision preserved.
+- Library reuse handles unsaved slot changes.
+- Required unique Picture/Subject names, including renames; historical
+  duplicates remain intact.
+- Clothing sheets analyze the complete original as one item with Use/Discard.
+- Updated IT/EN guides, upgrade instructions and Windows acceptance checklist.
+
+531 Python tests executed (530 passed, one skip on Mac), 146 JavaScript passed.
+Fresh native Windows ZIP acceptance and external H3 results still need testing.
+No SQLite migration; prompts, snapshots, versions and media preserved.
+
 ## 1.1.1 — 2026-11-28
 
 - Guide prompts: raised the Compiler limit from 2,500 to 10,000 characters for

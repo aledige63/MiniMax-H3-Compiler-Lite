@@ -114,9 +114,18 @@ test('il singolo comando Analizza usa la scelta visibile, senza inferenze al cam
   vm.createContext(c);vm.runInContext(handler,c);
   assert.equal(actions.filter(b=>b.text==='Analizza').length,1);
   assert.ok(selectors[0].choices.some(([kind])=>kind==='image_object_sheet'));
-  for(const kind of ['image_character_sheet','image_object_sheet','image_analyze']){
+  for(const kind of ['image_character_sheet','image_object_sheet','image_outfit_sheet','image_analyze']){
     const before=sent.length;selectors[0].change(kind);assert.equal(sent.length,before);
     await actions.find(b=>b.text==='Analizza').click();assert.deepEqual(sent.at(-1),[kind,'picture',true]);
   }
   assert.equal(actions.find(b=>b.text==='Traduci in inglese').hidden,true);
 });
+
+ test('abbigliamento multivista rispetta ruolo e categoria senza cambiare la Picture',()=>{
+  for(const [role,category] of [['outfit','auto'],['outfit','accessory'],['shoes','auto'],['appearance','clothing'],['appearance','footwear'],['appearance','accessory']]){
+    const picture={role,analysis:{category}};const before=JSON.stringify(picture);
+    assert.equal(sheetAnalysisSupported(picture,options,'image_outfit_sheet'),true);assert.equal(JSON.stringify(picture),before);
+  }
+  for(const [role,category] of [['identity','clothing'],['object','clothing'],['outfit','footwear'],['shoes','clothing'],['appearance','character']])
+    assert.equal(sheetAnalysisSupported({role,analysis:{category}},options,'image_outfit_sheet'),false);
+ });

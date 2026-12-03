@@ -1,0 +1,90 @@
+Collaudo Windows 11 x64 — 1.5.0
+Italiano — English: WINDOWS-CHECK-EN.txt
+
+1. SALVA E FERMA LA VECCHIA COPIA
+Prima copia in un file di testo gli eventuali campi che il conflitto impedisce
+di salvare. Salva il resto se possibile. Ferma il server con Ctrl+C nella sua
+finestra di avvio e attendi la chiusura. Chiudi le schede del browser.
+
+2. CREA UN BACKUP VERIFICATO
+Apri un Prompt dei comandi (CMD) nella VECCHIA cartella del programma:
+clicca la barra del percorso di Esplora file, scrivi cmd e premi Invio.
+Se usavi l'archivio predefinito, esegui:
+  Avvia.cmd --backup "%USERPROFILE%\MiniMax-before-v1.5.0-01"
+  Avvia.cmd --verify-backup "%USERPROFILE%\MiniMax-before-v1.5.0-01"
+Attendi il risultato di ogni comando e chiudi la pausa premendo un tasto.
+Atteso: verified true. La destinazione deve essere NUOVA; se esiste usa 02.
+Se avviavi con --data-dir, aggiungi al comando --backup lo stesso --data-dir
+con il percorso esatto già usato. Non fare il backup di un archivio vuoto diverso.
+Il backup contiene dati privati: non pubblicarlo e non inviarlo.
+
+3. RIPRISTINA UNA COPIA PER LA PROVA
+Sempre nel CMD della vecchia cartella, su una sola riga:
+  .venv\Scripts\python.exe -X utf8 -m scripts.backup_workspace restore "%USERPROFILE%\MiniMax-before-v1.5.0-01" "%USERPROFILE%\MiniMax-v1.5.0-test-01"
+Atteso: restored true. Anche questa destinazione deve essere NUOVA.
+L'archivio di prova sarà MiniMax-v1.5.0-test-01\data, non la cartella superiore.
+
+4. SCARICA ED ESTRAI IL NUOVO ZIP
+Scarica lo ZIP Windows e SHA256SUMS.txt dalla cartella di consegna.
+Nel CMD verifica (adatta il percorso se non usi Downloads):
+  certutil -hashfile "%USERPROFILE%\Downloads\MiniMax-H3-Compiler-Lite-1.5.0-windows-x64.zip" SHA256
+Confronta il valore con SHA256SUMS.txt. Poi usa Estrai tutto in una cartella
+locale NUOVA, fuori da cartelle sincronizzate. Non sovrascrivere la vecchia.
+
+5. AVVIA SULLA COPIA RIPRISTINATA
+Apri CMD nella NUOVA cartella che contiene Avvia.cmd ed esegui:
+  Avvia.cmd --data-dir "%USERPROFILE%\MiniMax-v1.5.0-test-01\data" --port 18768
+Controlla il percorso Dati nella finestra. Il primo avvio installa le dipendenze;
+serve Internet. Apri l'indirizzo mostrato e premi Ctrl+F5 nel browser.
+Verifica che progetti, selezioni dei modelli e versioni precedenti siano presenti.
+
+6. REGIA, OTTICA E FUOCO
+Nell'archivio di prova inserisci due blocchi + Regia nella stessa richiesta.
+Controlla inserimento al cursore, modifica cliccando il blocco blu, Annulla,
+copia/incolla e annulla/ripeti. Salva e ricarica: scelte e posizione restano.
+Metti "Dopo due secondi" immediatamente prima del secondo blocco e una nota
+con il limite del movimento. + Regia continua lo Shot; + Shot introduce stacchi.
+Prova le tre schede e i campi condizionali. Imposta profondità di campo e cambio
+di fuoco tra due bersagli distinti; una durata oppure una velocità. Dopo l'arrivo
+il fuoco resta sulla destinazione, anche se la camera compie un altro movimento.
+Compila soltanto quando vuoi chiamare il tuo modello: controlla tempi, note,
+ottica/fuoco e indicazioni interpretative delle battute nel prompt finale.
+
+7. ARRICCHISCI RICHIESTA
+Apri la finestra, confronta Medio, Alto e Massimo sulla stessa traccia SENZA
+applicare le proposte intermedie. Solo Genera/Rigenera chiama il modello testo.
+Verifica originali/blocchi protetti e aggiunte modificabili. Alto deve proporre
+una breve progressione, Massimo un'idea più estesa, compatibile con i vincoli.
+Leggi eventuali avvisi/contrasti: non sono una certificazione semantica.
+Scarta conserva la richiesta; Applica aggiorna solo l'editor, con annulla/ripeti.
+Salva esplicitamente se vuoi conservare la richiesta arricchita nella copia.
+
+8. IMMAGINI, NOMI E LIBRERIA
+Nuove immagini/Subject richiedono un nome; vuoti e duplicati dello stesso tipo
+nel progetto devono dare un errore, senza perdere i campi. Un'immagine e un
+Subject possono condividere il nome. Riusare dalla libreria conserva l'identità.
+Prova il riuso dopo uno spostamento/rimozione non salvati: deve proporre slot
+liberi anche sul server oppure chiedere un salvataggio, senza forzarlo.
+Carica un capo multivista nella copia, scegli ruolo Abito e tipo Abbigliamento
+più viste: Analizza deve essere disponibile con originale e vision verificato.
+Oggetto non abilita questa modalità. Analizza produce una proposta unica;
+controlla i piccoli dettagli, Usa/Scarta, riconferma e storico di tre analisi.
+Prova anche Immagine singola, Character sheet e Scheda oggetto con ruoli corretti.
+
+9. CONSERVAZIONE E INTERFACCIA
+Apri vecchie versioni: prompt e snapshot devono restare identici. Controlla
+file, collegamenti, slot e Subject. Aprire menu o salvare non avvia inferenze.
+Prova inglese, tema scuro e finestra stretta. La generazione video H3 è esterna:
+ottica, profondità e fuoco vanno verificati anche nel video, separatamente.
+
+10. DOPO LA PROVA
+Se qualcosa non torna, ferma la nuova copia e riapri la vecchia installazione
+con l'archivio originale. Le prove hanno usato solo la copia ripristinata.
+Se tutto passa, ferma entrambe le copie e avvia la nuova cartella con il percorso
+dati originale (o senza --data-dir se usavi quello predefinito). Mantieni backup
+e ZIP vecchio. Le modifiche della copia di prova non vengono trasferite.
+Registra l'esito prima di pubblicare: questa consegna non è una pubblicazione.
+
+AGGIORNAMENTI ASSISTITI
+La procedura di copia sopra serve al collaudo iniziale. Per gli aggiornamenti
+successivi dalla 1.5.0 usare Impostazioni > Aggiornamenti, come da AGGIORNAMENTI-IT.md.

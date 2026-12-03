@@ -1,4 +1,4 @@
-"""Build the stable Windows ZIP from standalone sources; previous releases stay separate."""
+"""Build Windows and Mac packages from standalone sources, with update metadata."""
 import argparse
 import hashlib
 import json
@@ -23,7 +23,7 @@ def safe_path(value):
     path = PurePosixPath(value)
     if path.is_absolute() or '..' in path.parts or '\\' in value or str(path) != value:
         raise ValueError(f'Percorso non valido: {value}')
-    forbidden = {'.git', '.venv', 'data', 'models', 'logs', 'benchmark-runs', 'fonti', 'allegati', '__pycache__'}
+    forbidden = {'.git', '.venv', '.updates', '.bootstrap', 'data', 'models', 'logs', 'benchmark-runs', 'fonti', 'allegati', '__pycache__'}
     if forbidden.intersection(path.parts) or path.suffix in {'.db', '.sqlite3', '.log', '.pyc', '.key', '.pem'}:
         raise ValueError(f'File non distribuibile: {value}')
     return value
@@ -120,6 +120,7 @@ def build(output):
                     raise ValueError(f'Documentazione mancante o vuota: {name}')
         manifest = {
             'format': 1, 'version': version, 'platform': target,
+            'update_protocol': 1, 'database_schema': 8,
             'compiler_source_commit': commit, 'compiler_source_tag': config['source_ref'],
             'recipe_sha256': digest(config_bytes),
             'builder_sha256': digest(Path(__file__).read_bytes()),
@@ -148,6 +149,9 @@ def build(output):
         verify_archive(path)
         packages.append({'file': path.name, 'bytes': path.stat().st_size, 'sha256': digest(path.read_bytes()),
                          'platform': target, 'payload_files': len(payload), 'verified_contents': True})
+    update_manifest = {'version': version, 'protocol': 1, 'database_schema': 8,
+                       'packages': {p['platform']: {key: p[key] for key in ('file','bytes','sha256')} for p in packages}}
+    (output / 'UPDATE-MANIFEST.json').write_bytes(encoded(update_manifest))
     (output / 'SHA256SUMS.txt').write_text(''.join(f"{p['sha256']}  {p['file']}\n" for p in packages), encoding='utf-8')
     report = {'format': 1, 'version': version, 'compiler_source_commit': commit,
               'compiler_source_tag': config['source_ref'], 'packages': packages,
@@ -155,11 +159,11 @@ def build(output):
               'copyright': config['copyright'], 'documentation': config['documentation'],
               'runtime_reference_tag': config['runtime_reference_ref'],
               'runtime_reference_commit': runtime_commit, 'runtime_matches_reference': True,
-              'notes': {'it': 'Hash e contenuti verificati; runtime conforme al riferimento sorgenti. Release stabile; controlli sintetici e backend Mac verificati, nuova installazione nativa Windows non ripetuta.',
-                        'en': 'Hashes and contents verified; runtime matches source reference. Stable release; synthetic checks and Mac backend verified, fresh native Windows installation not repeated.'}}
+              'notes': {'it': 'Hash e contenuti verificati; runtime conforme al riferimento sorgenti. Release stabile; controlli sintetici e backend Mac verificati, nuove installazioni native Windows/Mac da collaudare.',
+                        'en': 'Hashes and contents verified; runtime matches source reference. Stable release; synthetic checks and Mac backend verified, fresh native Windows/Mac installations still require acceptance.'}}
     (output / 'PACCHETTI.json').write_bytes(encoded(report))
     for source, name in config['prepared_files'].items():
-        if '/' not in name:
+        if '/' not in name and not name.endswith('.py'):
             (output / name).write_bytes(prepared_bytes(source))
     return report
 

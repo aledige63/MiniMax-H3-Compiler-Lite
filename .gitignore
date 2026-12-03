@@ -34,3 +34,5 @@ fonti/
 allegati/
 *.bundle
 *.plist
+
+.updates/

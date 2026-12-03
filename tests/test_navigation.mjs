@@ -92,6 +92,7 @@ function savedItemFixture(editDuringRequest = false) {
     clone:structuredClone, normalizeDraft:structuredClone, feedback(){}, renderDraft(){}, renderResults(){},
     markDraft(){ context.draftDirty = true; context.draftTick++; },
     async mutation(method, path, body, apply) {
+      context.sentBody = body;
       const view = structuredClone(context.workspace);
       view.revision++;
       if (path.endsWith('/items')) view.draft_input.pictures.push({id:'picture-1'});
@@ -108,6 +109,7 @@ function savedItemFixture(editDuringRequest = false) {
     },
   };
   Object.assign(context, {t, tr, diagnostic, uiLanguage});
+  context.askReferenceName = async () => 'Named picture';
   vm.runInNewContext(between('async function addItem(', 'async function compile(') +
     between('function adoptView(', 'async function uploadPicture('), context);
   return context;
@@ -116,6 +118,7 @@ function savedItemFixture(editDuringRequest = false) {
 test('elementi e associazioni già registrati lasciano la bozza disponibile agli aggiornamenti', async () => {
   const context = savedItemFixture();
   await context.addItem('picture');
+  assert.equal(context.sentBody.name, 'Named picture');
   assert.equal(context.selectedSection, 'images');
   assert.equal(context.draft.pictures[0].id, 'picture-1');
   assert.equal(context.draftDirty, false);
@@ -123,6 +126,24 @@ test('elementi e associazioni già registrati lasciano la bozza disponibile agli
   assert.equal(context.draft.active_units[0].sources.length, 1);
   assert.equal(context.draft.active_units[0].confirmed, false);
   assert.equal(context.draftDirty, false);
+});
+
+test('annullare il nome non crea riferimenti né salva le modifiche locali', async () => {
+  const context = savedItemFixture();
+  let saved = false;
+  context.saveDraft = async () => { saved = true; return true; };
+  context.askReferenceName = async () => null;
+  await context.addItem('picture');
+  assert.equal(saved, false);
+  assert.equal(context.sentBody, undefined);
+  assert.equal(context.draft.pictures.length, 0);
+});
+
+test('un nome scelto per un cut non crea il riferimento in un altro cut', async () => {
+  const context = savedItemFixture();
+  context.askReferenceName = async () => { context.workspace = {...context.workspace, id:'other-cut'}; return 'Arianna'; };
+  await context.addItem('unit');
+  assert.equal(context.sentBody, undefined);
 });
 
 test('aggiungere una sorgente preserva la richiesta modificata durante il salvataggio', async () => {

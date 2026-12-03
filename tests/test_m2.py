@@ -48,6 +48,8 @@ class M2Tests(unittest.TestCase):
 
     def cut_command(self, cut_id, **extra):
         current = self.client.get(f'/api/cuts/{cut_id}').json()
+        if extra.get('kind') in {'picture', 'unit'} and 'reference_id' not in extra:
+            extra.setdefault('name', f"Fixture {extra['kind']} {uuid4()}")
         return {'command_id': str(uuid4()), 'expected_revision': current['revision'], **extra}
 
     def test_project_scene_cut_hierarchy_and_independent_browser_selection(self):

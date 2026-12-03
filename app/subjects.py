@@ -6,6 +6,12 @@ import re
 from app.store import StoreError
 
 
+def _focus_targets(camera):
+    focus = camera.get('focus')
+    if not isinstance(focus, dict):return []
+    return [focus[key] for key in ('target', 'from_target', 'to_target') if isinstance(focus.get(key), dict)]
+
+
 def draft_subject_numbers(data):
     """Numeri usati dalle unità e dai riferimenti della bozza corrente."""
     numbers = set()
@@ -36,6 +42,12 @@ def draft_subject_numbers(data):
     if isinstance(camera, dict):
         add_number(camera.get('subject'))
         add_text(camera.get('notes'))
+        for target in _focus_targets(camera):add_number(target.get('subject'))
+    for block in items(data, 'camera_blocks'):
+        camera = block.get('camera') or {}
+        add_number(camera.get('subject'))
+        add_text(camera.get('notes'))
+        for target in _focus_targets(camera):add_number(target.get('subject'))
     for reference in [*items(data, 'pictures'), *items(data, 'videos')]:
         guide = reference.get('guidance')
         if isinstance(guide, dict):
@@ -61,7 +73,15 @@ def remap_subjects(data, mapping):
         camera = result['camera']
         if camera.get('subject') in mapping:camera['subject'] = mapping[camera['subject']]
         if camera.get('notes'):camera['notes'] = token(camera['notes'])
-    for ref in [*result.get('pictures', []), *result.get('videos', [])]:
+        for target in _focus_targets(camera):
+            if target.get('subject') in mapping:target['subject'] = mapping[target['subject']]
+    for block in result.get('camera_blocks', []):
+        camera = block.get('camera') or {}
+        if camera.get('subject') in mapping:camera['subject'] = mapping[camera['subject']]
+        if camera.get('notes'):camera['notes'] = token(camera['notes'])
+        for target in _focus_targets(camera):
+            if target.get('subject') in mapping:target['subject'] = mapping[target['subject']]
+    for ref in [*(result.get('pictures') or []), *(result.get('videos') or [])]:
         guide = ref.get('guidance') or {}
         for item in guide.get('mappings', []):
             if item.get('subject') in mapping:item['subject'] = mapping[item['subject']]

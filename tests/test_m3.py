@@ -74,7 +74,10 @@ class M3ApiTests(unittest.TestCase):
     def tearDown(self):
         self.fake.release.set(); self.fake.vision_release.set(); self.client.__exit__(None,None,None); self.temp.cleanup()
     def view(self): return self.client.get('/api/workspace').json()
-    def command(self, **extra): return {'command_id':str(uuid4()),'expected_revision':self.view()['revision'],**extra}
+    def command(self, **extra):
+        if extra.get('kind') in {'picture', 'unit'} and 'reference_id' not in extra:
+            extra.setdefault('name', f"Fixture {extra['kind']} {uuid4()}")
+        return dict(command_id=str(uuid4()), expected_revision=self.view()['revision'], **extra)
     def save(self, raw):
         response=self.client.put(f'/api/cuts/{self.cut}/draft',json=self.command(input=raw)); self.assertEqual(response.status_code,200,response.text); return response.json()
     def completed(self, job):

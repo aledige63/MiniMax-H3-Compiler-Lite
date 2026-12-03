@@ -1,3 +1,4 @@
+import {createUpdates} from './updates.js';
 import { newCommandId } from "./command-id.js";
 import { visibleReferenceTokens, associatePicture, definitionPicture, subjectDefinition, imageGuideRoles, unitPictureIds } from "./reference-menu.js?v=scale-reference-role";
 import { renderPhysicalDetails } from "./physical-details.js?v=scale-reference-role";
@@ -5,13 +6,17 @@ import { renderSubjectScale } from './subject-scale.js?v=scale-reference-role';
 import { createStudioLayout } from "./studio-layout.js";
 import { selectedAnalysis, analysisLabel, analysisProposals, renderAnalysisControls, sheetAnalysisKinds, sheetAnalysisSupported } from "./image-analysis.js";
 import {renderLibraryRows} from './project-library.js';
+import {planLibrarySlots} from './library-slots.js?v=local-saved-slots-v2';
+import {createEnhancementDialog} from './request-enhancement.js?v=3';
 import {pictureTasks, renderPictureProposals} from './picture-description.js';
 import {mergeSceneReferences, applyLibraryReference, sameReferenceValue} from './scene-reference-sync.js';
 import {renderParticipation,includedSubjectChoices} from './cut-participation.js';
-import { cameraPreview, hasCameraSelection, cameraTag, shotPresetSnapshots } from "./direction.js?v=saved-shots";
+import { cameraPreview, hasCameraSelection, cameraTag, shotPresetSnapshots } from "./direction.js?v=optics-focus-v2";
+import {renderCameraSettings,cameraExtraLabels,normalizeCameraSettings} from './camera-settings.js?v=optics-focus-v2';
 import { applyUploadedAudio } from "./audio-upload.js";
 import { audioTimeline } from "./audio-timeline.js";
 import { requestShotSequence, appendRequestShot } from "./request-shots.js";
+import {createRequestEditor, cameraMarkers, nextCameraId} from './request-editor.js?v=optics-focus-v2';
 import { createUserSettings, serviceFor, modelLabel, eligibleModels } from "./user-settings.js?v=llm-connections";
 import { createAppearance } from "./appearance.js?v=1";
 import { diagnostic, t, tr, uiLanguage } from "./i18n.js";
@@ -58,6 +63,18 @@ let imageAnalysisOptions = null;
 let editingCameraPreset = null;
 let connectionAvailable = null;
 const lockedCutControls = new Set();
+const requestEditor = createRequestEditor($('request'), {
+  getBlocks:()=>draft?.camera_blocks || [],
+  setBlocks:blocks=>{if(draft){if(blocks.length)draft.camera_blocks=blocks;else delete draft.camera_blocks;}},
+  getKey:()=>workspace?.id,
+  getCamera:()=>draft?.camera || null,
+  setCamera:camera=>{if(draft)draft.camera=camera;},
+  getScope:()=>({sceneId:currentContext()?.scene.id,cutId:workspace?.id}),
+  clipboardIssue:()=>feedback(t('Il blocco richiama riferimenti di un altro contesto. Reinseriscilo scegliendo i riferimenti di questo cut.'),true),
+  blockLabel:cameraBlockLabel,
+  editBlock:id=>openCameraBlock(id).catch(error=>feedback(error.message,true)),
+  translate:t,
+});
 createAppearance(document, window, refreshLanguage);
 timelineSeconds = new Intl.NumberFormat(uiLanguage(), { maximumFractionDigits: 3 });
 let { roles, attributes, pictureRoles, videoRoles, cameraPhases, dialogueDeliveries, narratorVoices, languages, continuityModes } = makeUiChoices();
@@ -68,6 +85,23 @@ const userSettings = createUserSettings(document, { request, commandId: newComma
     accessState = await request('/api/access/status');
     $("logout").hidden = !accessState.authentication_required;
   } });
+
+const updatesUi=createUpdates(document,{request,commandId:newCommandId,
+  busy:()=>commandBusy||navigationBusy,
+  prepare:async()=>{
+    if(commandBusy||navigationBusy)throw new Error(t('Attendi il completamento dell’operazione in corso.'));
+    if(userSettings.hasUnsavedChanges() || (modelSettings.text_model||'')!==$('model').value || (modelSettings.vision_model||'')!==$('vision-model').value)throw new Error(t('Salva o annulla le modifiche a connessioni, modelli e accesso prima di aggiornare.'));
+    commandBusy=true;updateButtons();
+    try{
+      if(draftDirty&&!await saveDraft())throw new Error(t('Salva prima gli ultimi campi.'));
+      if(manualDirty)await saveManual();
+      if(draftDirty||manualDirty)throw new Error(t('Salva prima gli ultimi campi.'));
+    }finally{commandBusy=false;updateButtons();}
+  },
+  confirm:version=>dialog(t('Aggiorna il Compiler'),el('p','',
+    t('Verrà installata la versione ')+version+t('. La bozza e il testo manuale del cut verranno salvati. Salva anche il lavoro negli altri browser. Il programma creerà un backup e si riavvierà.')),t('Aggiorna')),
+  freeze:value=>{commandBusy=value;updateButtons();},
+});
 
 function makeUiChoices() {
   const roles = [["character", t("Personaggio")], ["environment", t("Ambiente")], ["object", t("Oggetto")]];
@@ -106,6 +140,7 @@ function field(label, value, change, options = {}) {
   if (options.placeholder) input.placeholder = options.placeholder;
   if (options.min !== undefined) input.min = options.min;
   if (options.max !== undefined) input.max = options.max;
+  if (options.required) input.required = true;
   input.addEventListener("input", () => { change(input.value); if(options.draft !== false)markDraft(); });
   wrap.append(input);
   return wrap;
@@ -133,6 +168,7 @@ function checkbox(label, checked, change, options = {}) {
 }
 
 function markDraft() {
+  requestEditor.syncCamera();
   const wasDirty = draftDirty;
   draftTick += 1;
   draftDirty = true;
@@ -193,8 +229,9 @@ async function addRequestShot() {
   if (!shots.length && count) content.append(el("p", "field-help", t("Il testo già scritto diventa Shot 1, dall’inizio del cut.")));
   if (!await dialog(tr`Aggiungi Shot ${count + 1}`, content, t("Inserisci Shot"))) return;
   if (workspace.id !== cutId || draftTick !== tick) throw new Error(t("La richiesta è cambiata. Riapri + Shot per usare il testo aggiornato."));
-  draft.request = appendRequestShot(request, at, description, tag, draft.declared_duration_s ?? 15);
-  $("request").value = draft.request;
+  const updated = appendRequestShot(request, at, description, tag, draft.declared_duration_s ?? 15);
+  $('request').setRangeText(updated,0,$('request').value.length);
+  draft.request = $('request').value;
   markDraft();
   $("request").focus(); $("request").setSelectionRange(draft.request.length, draft.request.length);
   feedback(tr`Shot ${count + 1} inserito. Puoi modificare testo e tempo nella richiesta.`);
@@ -303,11 +340,11 @@ function renderPictures() {
     const body = el("div", "item-body");
     addParticipation(picture,'picture',card,summary,body);
     const first = el("div", "two-fields");
-    first.append(field(t("Nome dell’immagine"), picture.name, (value) => {
+    first.append(field(t("Nome dell’immagine · obbligatorio"), picture.name, (value) => {
       picture.name = value;
       name.textContent = value || t("Nuova immagine");
       updatePictureChoices();
-    }), selectField("Slot in H3", picture.slot, Array.from({ length: 9 }, (_, n) => [n + 1, `Picture ${n + 1}`]), (value) => {
+    }, {required:true}), selectField("Slot in H3", picture.slot, Array.from({ length: 9 }, (_, n) => [n + 1, `Picture ${n + 1}`]), (value) => {
       picture.slot = Number(value);
       picture.linked_to_h3 = false;
       link.querySelector("input").checked = false;
@@ -368,7 +405,7 @@ function renderPictures() {
     if (picture.original_description) descriptionArea.append(el("p", "field-help", tr`Originale (${picture.original_language || t("lingua originale")}): ${picture.original_description}`));
     const analysisState = pictureDescriptionState(picture);
     const actions = el('div','description-analysis-actions');
-    const type = selectField(t('Tipo di analisi'),analysisState.mode,[['image_analyze',t('Immagine singola')],['image_character_sheet',t('Character sheet')],['image_object_sheet',t('Scheda oggetto · più viste')]],value=>{
+    const type = selectField(t('Tipo di analisi'),analysisState.mode,[['image_analyze',t('Immagine singola')],['image_character_sheet',t('Character sheet')],['image_object_sheet',t('Scheda oggetto · più viste')],['image_outfit_sheet',t('Abbigliamento · più viste')]],value=>{
       analysisState.mode=value;refreshAssistancePanels();updateAssistanceControls();
     },{draft:false});
     type.dataset.pictureAnalysisType=picture.id;
@@ -452,11 +489,11 @@ function renderUnits() {
     const body = el("div", "item-body");
     addParticipation(unit,'unit',card,heading,body);
     const first = el("div", "two-fields");
-    first.append(field(t("Nome del Subject"), unit.name, (value) => {
+    first.append(field(t("Nome del Subject · obbligatorio"), unit.name, (value) => {
       unit.name = value;
       name.textContent = value || t("Nuovo Subject");
       renderTokens(); updateSpeakerNames();
-    }), selectField(t("Ruolo nella scena"), unit.role, roles, (value) => {
+    }, {required:true}), selectField(t("Ruolo nella scena"), unit.role, roles, (value) => {
       unit.role = value;
       unconfirmUnit(unit, card);
       if (value !== "character") {
@@ -638,7 +675,9 @@ function renderDialogues() {
 }
 
 function renderDraft() {
+  $('request').dataset.placeholder=t('Descrivi lo stato iniziale e le azioni, specificando prima, durante e dopo quando serve.');
   $("request").value = draft.request;
+  requestEditor.syncCamera();
   $("duration").value = draft.declared_duration_s ?? "";
   $("ambient-sound").checked = draft.ambient_sound;
   $("soundscape-text").value = draft.soundscape_text ?? "";
@@ -657,6 +696,9 @@ function showIssues(target, issues) {
 function updateButtons() {
   for (const node of lockedCutControls) node.disabled = false;
   lockedCutControls.clear();
+  $('request').disabled = !workspace || commandBusy || navigationBusy || finalizedScene();
+  $('add-regia').disabled = !workspace || commandBusy || navigationBusy || finalizedScene() || !directionOptions;
+  $('enhance-request').disabled = !workspace || commandBusy || navigationBusy || finalizedScene() || !draft?.request?.trim();
   $("soundscape-text").disabled = !workspace || commandBusy || draft.ambient_sound;
   for (const id of ["add-unit", "add-dialogue", "import-dialogues", "save-draft", "add-shot"]) $(id).disabled = !workspace || commandBusy;
   $("add-audio").disabled = !workspace || commandBusy || (draft?.audio_references?.length || 0) >= 3;
@@ -770,10 +812,12 @@ function renderConnectionStatus() {
 }
 
 function refreshLanguage() {
+  $('request').dataset.placeholder=t('Descrivi lo stato iniziale e le azioni, specificando prima, durante e dopo quando serve.');
   ({ roles, attributes, pictureRoles, videoRoles, cameraPhases, dialogueDeliveries, narratorVoices, languages, continuityModes } = makeUiChoices());
   timelineSeconds = new Intl.NumberFormat(uiLanguage(), { maximumFractionDigits: 3 });
   renderConnectionStatus();
   userSettings.refreshLanguage();
+  updatesUi.render();
   fillModelChoices('model', 'text-service', 'completion', $("model").value);
   fillModelChoices('vision-model', 'vision-service', 'vision', $("vision-model").value);
   $("asr-status").textContent = diagnostic(asrState.message);
@@ -877,14 +921,19 @@ function mergeUpdatedReferences(view, ignored = null) {
   return mergeSceneReferences(normalizeDraft(workspace.draft_input), draft, normalizeDraft(view.draft_input), ignored);
 }
 
-async function addItem(kind) {
+async function addItem(kind, suggestedName = '') {
+  const cutId = workspace.id;
+  const name = ['picture','unit'].includes(kind) ? await askReferenceName(kind, suggestedName) : null;
+  if (['picture','unit'].includes(kind) && name === null) return false;
+  if (workspace.id !== cutId) return false;
   if (!await saveDraft()) throw new Error(t("I campi sono cambiati durante il salvataggio. Riprova dopo aver terminato la modifica."));
   const tick = draftTick;
-  await mutation("POST", `/api/cuts/${workspace.id}/items`, { command_id: newCommandId(), expected_revision: workspace.revision, kind }, (view) => {
+  await mutation("POST", `/api/cuts/${workspace.id}/items`, { command_id: newCommandId(), expected_revision: workspace.revision, kind, ...(name === null ? {} : {name}) }, (view) => {
     adoptView(view, tick);
     studioLayout.selectSection({picture:'images', unit:'subjects', dialogue:'dialogues', audio:'audio', video:'video'}[kind]);
     feedback(kind === "picture" ? t("Immagine registrata. Puoi associarla a un Subject; nessun Subject è stato creato.") : kind === "unit" ? t("Subject aggiunto. Scegli le immagini o il contesto dichiarato come sorgenti.") : kind === "audio" ? t("Slot audio aggiunto. Carica il file e scegli il segmento.") : kind === "video" ? t("Slot Video aggiunto. Dichiara il file oppure caricalo per anteprima e misura; selezionalo nel raccordo quando serve.") : t("Battuta aggiunta. Scegli chi parla e inserisci il testo esatto."));
   });
+  return true;
 }
 
 async function addSource(subject) {
@@ -1117,7 +1166,7 @@ window.addEventListener("pageshow", () => refreshCurrentCut());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshCurrentCut(); });
 setInterval(() => refreshCurrentCut(), 5000);
 
-$("request").addEventListener("input", () => { draft.request = $("request").value; markDraft(); });
+$("request").addEventListener("input", () => { draft.request = $("request").value; markDraft(); renderDirection(); });
 $("duration").addEventListener("input", () => {
   draft.declared_duration_s = $("duration").value === "" ? null : Number($("duration").value);
   renderAudioTimeline();
@@ -1136,6 +1185,28 @@ $("save-draft").addEventListener("click", () => withCommand(async () => {
   feedback(saved ? t("Bozza salvata sul Mac centrale e disponibile agli altri browser.") : t("Hai modificato altri campi durante il salvataggio. Premi di nuovo Salva bozza per condividerli."));
 }));
 $("add-picture").addEventListener("click", () => withCommand(() => addItem("picture")));
+let enhancementOpen=false;
+$('enhance-request').addEventListener('click',()=>void openEnhancement());
+async function openEnhancement(){
+  if(enhancementOpen||!workspace||finalizedScene())return;
+  enhancementOpen=true;
+  const getSnapshot=()=>({cutId:workspace.id,revision:workspace.revision,input:clone(draft)});
+  const controller=createEnhancementDialog({snapshot:getSnapshot(),getSnapshot,getModel:()=>$('model').value,
+    request,newCommandId,el,button,cameraLabel:cameraBlockLabel,onApply:text=>{
+      $('request').setRangeText(text,0,$('request').value.length);
+      draft.request=$('request').value;markDraft();renderDirection();
+      feedback(t('Richiesta arricchita nella bozza locale. Puoi annullare la modifica, salvarla o compilare.'));
+    }});
+  const panel=$('action-dialog');panel.classList.add('enhancement-dialog');
+  try{
+    const result=dialog(t('Arricchisci richiesta'),controller.content,t('Applica alla richiesta'),()=>controller.apply(),()=>controller.refresh());
+    controller.bindFooter($('dialog-submit'),$('dialog-cancel'));
+    await result;
+  }finally{
+    enhancementOpen=false;panel.classList.remove('enhancement-dialog');
+    controller.close().catch(()=>feedback(t('Il testo originale è conservato. Non è stato possibile confermare lo scarto della proposta sul Mac.'),true));
+  }
+}
 $("add-unit").addEventListener("click", () => withCommand(() => addItem("unit")));
 $("add-dialogue").addEventListener("click", () => withCommand(() => addItem("dialogue")));
 $("import-dialogues").addEventListener("click", () => withCommand(importQuotedDialogues));
@@ -1185,7 +1256,7 @@ async function initialize() {
   }
   catch (error) { localError = { title: t("Impossibile aprire il cut"), message: error.message }; renderNotice(); $("connection").textContent = t("Servizio non raggiungibile"); return; }
   const [healthResult, directionResult, voiceResult, imageResult] = await Promise.allSettled([request("/api/health"),request('/static/direction-options.json'),request('/static/voice-options.json'),request('/static/image-analysis-options.json')]);
-  if(directionResult.status==='fulfilled'){directionOptions=directionResult.value;renderDirection();}
+  if(directionResult.status==='fulfilled'){directionOptions=directionResult.value;renderDirection();requestEditor.refresh();updateButtons();}
   if(voiceResult.status==='fulfilled'){voiceOptions=voiceResult.value;renderAudio();renderDialogues();}
   if(imageResult.status==='fulfilled'){imageAnalysisOptions=imageResult.value;renderPictures();}
   connectionAvailable = healthResult.status === "fulfilled" && healthResult.value.ollama_available;
@@ -1193,6 +1264,7 @@ async function initialize() {
   defaultModel = healthResult.status === "fulfilled" ? healthResult.value.default_model : null;
   await loadAssistance();
   await userSettings.load();
+  await updatesUi.load();
 }
 
 
@@ -1228,19 +1300,40 @@ function renderNavigation() {
   for (const id of ["project-select", "scene-select", "cut-select"]) $(id).disabled = navigationBusy || commandBusy;
 }
 
-function dialog(title, content, submit = t("Continua")) {
+function dialog(title, content, submit = t("Continua"), beforeAccept = null, afterAttempt = null) {
   return new Promise(resolve => {
     const panel = $("action-dialog");
     $("dialog-title").textContent = title; $("dialog-content").replaceChildren(content);
     $("dialog-error").textContent = ""; $("dialog-submit").textContent = submit; $("dialog-submit").hidden = !submit;
     $("dialog-submit").disabled = false;
-    const finish = value => { panel.close(); $("dialog-form").onsubmit = null; panel.oncancel = null; resolve(value); };
+    let finished = false;
+    const finish = value => { if(finished)return; finished=true; panel.close(); $("dialog-form").onsubmit = null; panel.oncancel = null; resolve(value); };
     closeCurrentDialog = () => finish(false);
-    $("dialog-form").onsubmit = event => { event.preventDefault(); finish(true); };
+    $("dialog-form").onsubmit = async event => {
+      event.preventDefault();
+      if (!beforeAccept) { finish(true); return; }
+      if ($("dialog-submit").disabled) return;
+      $("dialog-submit").disabled = true;
+      try { await beforeAccept(); if(!finished)finish(true); }
+      catch(error) { if(!finished)$("dialog-error").textContent=diagnostic(error.message); }
+      finally { if(!finished){$("dialog-submit").disabled=false;afterAttempt?.();} }
+    };
     $("dialog-cancel").onclick = () => finish(false);
     panel.oncancel = event => { event.preventDefault(); finish(false); };
     panel.showModal();
   });
+}
+async function askReferenceName(kind, suggestedName = '') {
+  const projectId = workspace.project_id;
+  const content = el('div');
+  const wrap = field(kind === 'picture' ? t('Nome dell’immagine · obbligatorio') : t('Nome del Subject · obbligatorio'), suggestedName, () => {}, {draft:false,required:true});
+  const input = wrap.querySelector('input');
+  content.append(wrap,el('p','field-help',t('Scegli un nome unico nel progetto per questo tipo di riferimento. Maiuscole e spazi superflui non distinguono i nomi. Anche il cestino riserva i nomi.')));
+  const accepted = await dialog(kind === 'picture' ? t('Nuova immagine') : t('Nuovo Subject'),content,t('Crea'),async()=>{
+    const query=new URLSearchParams({kind,name:input.value});
+    await request(`/api/projects/${projectId}/library/name-check?${query}`);
+  });
+  return accepted ? input.value : null;
 }
 async function askName(title, value = "", extra = null) {
   const label = el("label", "field"); label.append(el("span", "", t("Nome")));
@@ -1297,9 +1390,10 @@ async function uploadPicture(pictureId, file) {
 }
 
 async function openLibrary() {
-  const projectId = workspace.project_id, sceneId = workspace.scene_id;
+  const projectId = workspace.project_id, sceneId = workspace.scene_id, openingCutId=workspace.id;
   const url = `/api/projects/${projectId}/library?scene_id=${sceneId}`;
-  let library = await request(url);
+  let [library,slotBase] = await Promise.all([request(url),request(`/api/cuts/${openingCutId}`)]);
+  if(workspace.id!==openingCutId)return;
   const content = el("div");
   content.append(el("p", "section-help", t("Scegli un’immagine o un Subject da usare nel cut, oppure spostalo nel cestino della libreria. Il cestino conserva gli usi già presenti nei cut e nelle versioni; puoi ripristinare gli elementi.")));
   const tabs = el('div','navigation-actions');
@@ -1313,7 +1407,7 @@ async function openLibrary() {
     const refresh = button(t('Aggiorna elenco'),'button subtle small',async()=>{
       if(busy)return;
       busy=true; draw();
-      try {library=await request(url); if(libraryOpen)$("dialog-error").textContent='';}
+      try {[library,slotBase]=await Promise.all([request(url),request(`/api/cuts/${openingCutId}`)]); if(libraryOpen)$("dialog-error").textContent='';}
       catch(error){if(libraryOpen)$("dialog-error").textContent=error.message;}
       finally{busy=false;if(libraryOpen)draw();}
     });
@@ -1343,24 +1437,25 @@ async function openLibrary() {
   const choose = (kind, item) => {
     chosen = { kind, item }; $("dialog-submit").hidden = false; $("dialog-submit").textContent = t("Usa nel cut");
     const dependencies = kind === "picture" ? [item.id] : unitPictureIds(item);
-    const missing = dependencies.filter(id => !draft.pictures.some(p => p.id === id));
     list.replaceChildren(button(t('Torna all’elenco'),'button subtle small',draw),el("p", "section-help", tr`Riuso di ${item.name || (kind === "unit" ? `Subject ${item.subject || ''}` : "immagine")}. Assegna gli slot delle immagini necessarie.`));
-    const used = new Set(draft.pictures.map(p => p.slot)); const available = Array.from({ length: 9 }, (_, i) => i + 1).filter(i => !used.has(i));
-    if (missing.length > available.length) { list.append(el("p", "issues", t("Gli slot liberi non bastano. Rimuovi prima dal cut le immagini non utilizzate."))); chosen = null; $("dialog-submit").hidden = true; return; }
-    chosen.slots = {};
-    missing.forEach((id, index) => {
+    const allocation=planLibrarySlots(draft.pictures,slotBase.draft_input.pictures||[],dependencies);
+    if(allocation.error){list.append(el('p','issues',t(allocation.error)));chosen=null;$("dialog-submit").hidden=true;return;}
+    chosen.slots=allocation.slots;chosen.dependencies=dependencies;
+    allocation.allocate.forEach(id => {
       const picture = library.pictures.find(p => p.id === id);
       const wrap = el("label", "field"); wrap.append(el("span", "", picture?.name || t("Immagine")));
-      const select = el("select"); available.forEach(slot => select.append(new Option(`Picture ${slot}`, slot))); select.value = available[index];
-      chosen.slots[id] = Number(select.value); select.onchange = () => { chosen.slots[id] = Number(select.value); };
+      const select = el("select"); allocation.available.forEach(slot => select.append(new Option(`Picture ${slot}`, slot))); select.value = chosen.slots[id];
+      select.onchange = () => { chosen.slots[id] = Number(select.value); };
       wrap.append(select); list.append(wrap);
     });
-    if (!missing.length) list.append(el("p", "field-help", t("Gli slot già presenti restano quelli dichiarati. Ricarica immagine aggiorna esplicitamente descrizione e file dalla libreria; controlla di nuovo il collegamento H3.")));
+    if (!allocation.allocate.length) list.append(el("p", "field-help", t("Gli slot già presenti restano quelli dichiarati. Ricarica immagine aggiorna esplicitamente descrizione e file dalla libreria; controlla di nuovo il collegamento H3.")));
+    if(JSON.stringify(draft.pictures.map(p=>[p.id,p.slot]))!==JSON.stringify((slotBase.draft_input.pictures||[]).map(p=>[p.id,p.slot])))list.append(el('p','field-help',t('Gli slot proposti rispettano sia la bozza locale sia le immagini ancora presenti sul server. Le altre modifiche locali saranno conservate.')));
   };
   draw();
   const accepted = await dialog(t("Libreria del progetto"), content, null);
   libraryOpen=false;
   if (!accepted || !chosen) return;
+  if(workspace.id!==openingCutId)return;
   const cutId = workspace.id, tick = draftTick;
   const latest = await request(`/api/cuts/${cutId}`);
   if (workspace.id !== cutId || tick !== draftTick) return;
@@ -1368,6 +1463,9 @@ async function openLibrary() {
     : {key:'active_units', id:Number(Object.entries(workspace.unit_ids || {}).find(([,id])=>id===chosen.item.id)?.[0])};
   const local = latest.revision === workspace.revision ? clone(draft) : mergeUpdatedReferences(latest, ignored);
   if (!local) throw new ApiError(t('La bozza è cambiata: recuperare la versione server senza perdere il testo locale.'), 'revision_conflict', 409);
+  const checkedSlots=planLibrarySlots(local.pictures,latest.draft_input.pictures||[],chosen.dependencies,chosen.slots);
+  if(checkedSlots.error)throw new ApiError(t(checkedSlots.error),'slot_conflict',409);
+  chosen.slots=checkedSlots.slots;
   await mutation("POST", `/api/cuts/${cutId}/reuse`, { command_id: newCommandId(), expected_revision: latest.revision,
     kind: chosen.kind, reference_id: chosen.item.id, slots: chosen.slots }, view => {
       workspace = view;
@@ -1718,8 +1816,8 @@ function updateAssistanceControls() {
     const sheet=sheetAnalysisKinds.has(kind);
     const hasFile = workspace?.proxy_by_picture?.[reason.dataset.analysisReason] || workspace?.media_by_picture?.[reason.dataset.analysisReason];
     reason.textContent = sheet && !sheetAnalysisSupported(picture,imageAnalysisOptions,kind)
-      ? kind==='image_object_sheet' ? t('Per la scheda oggetto scegli Oggetto o Aspetto e la categoria Oggetto / oggetto impugnato.') : t('Per il character sheet scegli Identità o Aspetto e la categoria Personaggio.')
-      : sheet && !workspace?.media_by_picture?.[picture.id] ? kind==='image_object_sheet' ? t('Carica il file originale per analizzare la scheda oggetto.') : t('Carica il file originale per analizzare il character sheet.')
+      ? kind==='image_outfit_sheet' ? t('Per Abbigliamento · più viste scegli Abito o Scarpe con la categoria corrispondente, oppure Aspetto con categoria Abbigliamento, Calzature o Accessorio.') : kind==='image_object_sheet' ? t('Per la scheda oggetto scegli Oggetto o Aspetto e la categoria Oggetto / oggetto impugnato.') : t('Per il character sheet scegli Identità o Aspetto e la categoria Personaggio.')
+      : sheet && !workspace?.media_by_picture?.[picture.id] ? kind==='image_outfit_sheet' ? t('Carica il file originale per analizzare la scheda abbigliamento.') : kind==='image_object_sheet' ? t('Carica il file originale per analizzare la scheda oggetto.') : t('Carica il file originale per analizzare il character sheet.')
       : !hasFile ? t("Carica il file della Picture o un proxy per l’analisi; la descrizione manuale resta disponibile.") : !chosen ? t("Scegli il modello vision in Impostazioni.") : !chosen.vision_tested ? t("Verifica prima il modello vision selezionato.") : "";
   }
   for(const node of document.querySelectorAll('[data-picture-analysis-profile]')) {
@@ -1798,7 +1896,7 @@ function refreshAssistancePanels() {
     const picture = draft?.pictures.find(p=>p.id === panel.dataset.assistanceFor);
     for (const job of analysisProposals(matching,picture,imageAnalysisOptions)) {
       const box = el("div", "analysis-proposal");
-      const title = { image_analyze: t("Analisi immagine"), image_character_sheet: t("Analisi character sheet"), image_object_sheet: t('Analisi scheda oggetto'), description_translate: t("Traduzione"), audio_asr: t("Trascrizione") }[job.kind];
+      const title = { image_analyze: t("Analisi immagine"), image_character_sheet: t("Analisi character sheet"), image_object_sheet: t('Analisi scheda oggetto'), image_outfit_sheet: t('Analisi abbigliamento multivista'), description_translate: t("Traduzione"), audio_asr: t("Trascrizione") }[job.kind];
       box.append(el("strong", "", `${title} · ${job.model}`));
       if(job.analysis)box.append(el('p','field-help',analysisLabel(job.analysis,imageAnalysisOptions)));
       if (["queued", "running"].includes(job.status)) {
@@ -1816,6 +1914,7 @@ function refreshAssistancePanels() {
         if (draftDirty && !job.stale) box.append(el("p", "field-help", t("Salva la bozza per verificare che questa proposta sia ancora attuale.")));
         if (job.analysis && job.stale) box.append(el('p','field-help',t('Per riproporre un livello già analizzato, selezionalo e premi Analizza. La cache verrà riusata se immagine e impostazioni corrispondono.')));
         const retryLabel = job.kind === 'image_character_sheet' ? t('Rianalizza character sheet senza cache')
+          : job.kind === 'image_outfit_sheet' ? t('Rianalizza abbigliamento multivista senza cache')
           : job.kind === 'image_object_sheet' ? t('Rianalizza scheda oggetto senza cache')
           : job.kind === 'image_analyze' ? t('Rianalizza immagine senza cache')
           : job.analysis ? t("Analizza selezione attuale senza cache") : t("Nuova analisi senza cache");
@@ -1886,7 +1985,7 @@ async function uploadFiles(kind, files) {
     const known = new Set(draft[key].map(item => item.id));
     let item = kind === "audio" ? draft.audio_references.find(audio => !audio.media_id) : null;
     if (!item) {
-      await addItem(kind);
+      if (!await addItem(kind, kind === 'picture' ? file.name : '')) return;
       item = draft[key].find(item => !known.has(item.id));
     }
     if (kind === "picture") await uploadPicture(item.id, file); else await uploadAudio(item.id, file, media);
@@ -2127,6 +2226,19 @@ function renderDirection() {
   renderSavedCameras();
   const target=$("direction-fields");target.replaceChildren();
   if(!directionOptions){target.append(el("p","field-help",t("Caricamento dei controlli di regia…")));return;}
+  const insert = button(t('Inserisci regia al cursore'), 'button secondary small', () => openCameraBlock().catch(error=>feedback(error.message,true)));
+  insert.disabled = commandBusy || navigationBusy || finalizedScene();
+  target.append(insert, el('p','field-help',t('I blocchi blu nella richiesta si modificano con un clic. Continuano lo Shot corrente; usa + Shot per uno stacco.')));
+  const blocks = new Map((draft.camera_blocks || []).map(block=>[block.id,block]));
+  for(const match of cameraMarkers(draft.request)) {
+    const block=blocks.get(match[1]);
+    const row=el('div','inline-camera-row');
+    const edit=button(block?cameraBlockLabel(block.camera):t('Regia non disponibile'),'button request-camera-summary',()=>openCameraBlock(match[1]).catch(error=>feedback(error.message,true)));
+    edit.disabled=commandBusy||navigationBusy||finalizedScene();row.append(edit);target.append(row);
+  }
+  if(!hasCameraSelection(draft.camera) && !editingCameraPreset) return;
+  target.append(el('h3','',editingCameraPreset?t('Modifica inquadratura'):t('Regia generale esistente')));
+  if(!editingCameraPreset)target.append(el('p','field-help',t('Questa bozza usa ancora la regia generale. Inserendo un blocco dal popup puoi sostituirla esplicitamente.')));
   const c=draft.camera || {framing:null,angle:null,movement:null,amplitude:null,speed:null,subject:null,placement:"as_requested",dialogue_id:null,notes:""};
   if(hasCameraSelection(c))$("direction-panel").open=true;
   const change=(key,value)=>{c[key]=value||null;draft.camera=c;};
@@ -2163,6 +2275,70 @@ function renderDirection() {
   const source=el('a','field-help',t('Lessico dei movimenti: guida ufficiale MiniMax H3 §4.3'));source.href=directionOptions.source;source.target='_blank';source.rel='noopener noreferrer';target.append(source);
   if((draft.videos||[]).some(v=>['camera','camera_and_subject_motion'].includes(v.role)&&v.guidance?.enabled))target.append(el('p','field-help',t('La camera ha una guida Video attiva. Lascia il movimento del menu non specificato per usare quella guida; inquadratura e angolazione restano selezionabili.')));
 }
+
+function cameraBlockLabel(camera) {
+  const values=['framing','angle','movement','amplitude','speed'].map(key=>directionOptions?.[key]?.find(option=>option.value===camera[key])?.label).filter(Boolean).map(t);
+  if(camera.subject){const unit=draft?.active_units?.find(unit=>unit.subject===camera.subject);values.push(unit?.name?`${unit.name} · Subject ${camera.subject}`:`Subject ${camera.subject}`);}
+  values.push(...cameraExtraLabels({focus:camera.focus},directionOptions||{},t),...cameraExtraLabels({optics:camera.optics},directionOptions||{},t));
+  if(camera.notes?.trim()){const note=camera.notes.trim();values.push(note.length>60?note.slice(0,60)+'…':note);}
+  return t('Regia')+' · '+values.slice(0,8).join(' · ')+(values.length>8?' · +'+(values.length-8):'');
+}
+
+let cameraDialogTab='ripresa';
+
+async function openCameraBlock(id=null) {
+  if(!workspace||commandBusy||navigationBusy||finalizedScene()||!directionOptions)return;
+  const cutId=workspace.id,tick=draftTick,position=requestEditor.selection();
+  const existing=(draft.camera_blocks||[]).find(block=>block.id===id);
+  const legacy=!id&&hasCameraSelection(draft.camera);
+  let camera=clone(existing?.camera || (legacy?draft.camera:null) || {framing:null,angle:null,movement:null,amplitude:null,speed:null,subject:null,notes:''});
+  camera.placement='as_requested';camera.dialogue_id=null;
+  const content=el('div','camera-block-dialog');
+  let remove=false,cameraDialogError='';
+  function render() {
+    const focusedField=content.contains(document.activeElement)?document.activeElement.dataset.cameraField:null;
+    content.replaceChildren();
+    const context=el('p','camera-insertion-context');
+    const start=id?cameraMarkers(draft.request).find(match=>match[1]===id)?.index??position.start:position.start;
+    const readable=text=>text.replace(/\[\[regia:(c[1-9][0-9]*)\]\]/g,(all,blockId)=>{
+      const block=(draft.camera_blocks||[]).find(block=>block.id===blockId);return block?'«'+cameraBlockLabel(block.camera)+'»':t('Regia non disponibile');
+    });
+    const after=id?start+(`[[regia:${id}]]`).length:start;
+    context.textContent=t('Punto nella richiesta')+': …'+readable(draft.request.slice(0,start)).slice(-85)+' ▌ '+readable(draft.request.slice(after)).slice(0,85)+'…';
+    content.append(context);
+    if(legacy)content.append(el('p','catalog-note',t('Con Inserisci la regia generale verrà sostituita dal blocco in questo punto. Annulla conserva tutte le scelte attuali.')));
+    if(workspace.camera_presets?.length)content.append(selectField(t('Da un’inquadratura salvata'),'', [['',t('Scelte personalizzate')],...workspace.camera_presets.map(p=>[p.id,p.name])],value=>{
+      const preset=workspace.camera_presets.find(p=>p.id===value);if(preset){camera={...clone(preset.camera),subject:camera.subject,placement:'as_requested',dialogue_id:null};render();}
+    },{draft:false}));
+    const settings=el('div','camera-settings-host'),preview=el('p','camera-selection-preview'),error=el('p','field-help error');
+    error.setAttribute('role','alert');preview.setAttribute('aria-live','polite');content.append(settings,preview,error);
+    const updateState=message=>{
+      cameraDialogError=message;error.textContent=message?t(message):'';error.hidden=!message;
+      preview.textContent=hasCameraSelection(camera)?cameraBlockLabel(camera):t('Scegli almeno un’impostazione per il blocco Regia.');
+      $('dialog-submit').disabled=!hasCameraSelection(camera)||Boolean(message);
+    };
+    const controls=renderCameraSettings(settings,camera,directionOptions,draft.active_units||[],{t,tab:cameraDialogTab,onTab:tab=>{cameraDialogTab=tab;},onChange:updateState});
+    updateState(controls.error());
+    if(id)content.append(button(t('Rimuovi blocco Regia'),'button subtle danger',()=>{remove=true;closeCurrentDialog();}));
+    $('dialog-submit').disabled=!hasCameraSelection(camera)||Boolean(cameraDialogError);
+    if(focusedField)content.querySelector(`[data-camera-field="${focusedField}"]`)?.focus();
+  }
+  render();
+  const accepted=dialog(id?t('Modifica blocco Regia'):t('Inserisci regia al cursore'),content,id?t('Applica modifiche'):t('Inserisci'));
+  $('action-dialog').classList.add('camera-dialog');$('dialog-submit').disabled=!hasCameraSelection(camera)||Boolean(cameraDialogError);
+  const ok=await accepted;$('action-dialog').classList.remove('camera-dialog');
+  if(!ok&&!remove){if(workspace?.id===cutId&&draftTick===tick){$('request').focus();$('request').setSelectionRange(position.start,position.end);}return;}
+  if(workspace?.id!==cutId||draftTick!==tick||finalizedScene()||commandBusy||navigationBusy){feedback(t('La richiesta è cambiata mentre il popup era aperto. Riapri la regia nel punto desiderato.'),true);return;}
+  if(remove)requestEditor.removeBlock(id);
+  else if(hasCameraSelection(camera)) {
+    if(cameraDialogError){feedback(t(cameraDialogError),true);return;}
+    normalizeCameraSettings(camera);
+    if(legacy)draft.camera=null;
+    requestEditor.applyBlock({id:id||nextCameraId(draft.camera_blocks||[]),camera},position,Boolean(id));
+  }
+  renderDirection();$('request').focus();
+}
+$('add-regia').onclick=()=>openCameraBlock().catch(error=>feedback(error.message,true));
 
 function guideControls(ref,kind,invalidate) {
   const body=el('div','guide-controls');

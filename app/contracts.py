@@ -9,6 +9,15 @@ from app.direction import CameraDirection
 from app.shots import CameraPreset
 
 
+class UpdateCheckCommand(DTO):
+    command_id: UUID
+
+
+class UpdateInstallCommand(UpdateCheckCommand):
+    offer_id: UUID
+    version: str = Field(pattern=r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+
+
 class SaveCameraPresetCommand(DTO):
     command_id: UUID
     expected_revision: int = Field(ge=0)
@@ -29,6 +38,8 @@ class AddItemCommand(DTO):
     command_id: UUID
     expected_revision: int = Field(ge=0)
     kind: Literal["unit", "dialogue", "picture", "audio", "video"]
+    # Omitted on historical receipts and on non-visual additions.
+    name: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AddSourceCommand(DTO):
@@ -221,10 +232,35 @@ class ConnectionTrialCommand(DTO):
 
 
 class AssistanceCommand(RevisionCommand):
-    kind: Literal["image_analyze", "image_character_sheet", "image_object_sheet", "vision_trial", "description_translate", "audio_asr"]
+    kind: Literal["image_analyze", "image_character_sheet", "image_object_sheet", "image_outfit_sheet", "vision_trial", "description_translate", "audio_asr"]
     target_id: str | None = None
     model: str = Field(min_length=1)
     force: bool = False
+
+
+class EnhancementCommand(RevisionCommand):
+    level: Literal['basso', 'medio', 'alto', 'massimo']
+    input: dict[str, Any]
+    model: str = Field(min_length=1)
+
+
+class EnhancementApplyCommand(RevisionCommand):
+    additions: str = Field(min_length=1, max_length=6000)
+    parts: list['EnhancementPart'] | None = Field(default=None,max_length=100,exclude_if=lambda value:value is None)
+
+
+class EnhancementPart(DTO):
+    kind: Literal['description','action','reaction','source','creative']
+    text: str = Field(min_length=1,max_length=6000)
+    focus: Literal['appearance','environment','eyes','mouth','hand','head','narrative'] | None = Field(default=None,exclude_if=lambda value:value is None)
+    source_id: str | None = Field(default=None,pattern=r'^p[1-9][0-9]*$',exclude_if=lambda value:value is None)
+
+
+class EnhancementPoseReview(DTO):
+    status: Literal['preserved','conflict','uncertain']
+    source_quote: str | None = Field(default=None,max_length=600)
+    proposal_quote: str | None = Field(default=None,max_length=600)
+    note: str | None = Field(default=None,max_length=400)
 
 
 class AssistanceResult(DTO):
@@ -235,6 +271,11 @@ class AssistanceResult(DTO):
     issues: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     metrics: Metrics | None = None
+
+    enhancement_parts: list[EnhancementPart] | None = Field(default=None,exclude_if=lambda value:value is None)
+    enhancement_mode: Literal['integrated'] | None = Field(default=None,exclude_if=lambda value:value is None)
+    enhancement_concept: str | None = Field(default=None,max_length=300,exclude_if=lambda value:value is None)
+    enhancement_pose_review: EnhancementPoseReview | None = Field(default=None,exclude_if=lambda value:value is None)
 
 
 class ModelSettingsCommand(RevisionCommand):

@@ -164,3 +164,12 @@ body.studio {height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direct
 .cut-participation .field-help {margin:5px 0 0}
 .reference-excluded>summary {color:#7b807a;background:#f0f1ee}
 .excluded-badge {font-size:10px;font-weight:500;color:#6c716a;margin-left:auto}
+
+@media(max-width:740px){
+  /* Keep the sticky toolbar's decorative mask inside a narrow column. */
+  .studio .project-library-toolbar::before {left:0;right:0}
+}
+
+.update-release-notes {white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
+.update-settings {border-bottom:1px solid var(--border,#d9dfda);padding-bottom:1rem;margin-bottom:1rem}
+#update-progress {max-width:min(32rem,calc(100vw - 2rem))}

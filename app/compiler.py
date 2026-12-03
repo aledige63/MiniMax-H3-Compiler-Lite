@@ -8,6 +8,8 @@ from app.shots import SHOT_EVENT, TAG, shot_cues, shot_instruction
 from app.voice import dialogue_voice_sources, voice_direction, voice_phrases, voice_sources, voice_translations
 from app.physical import detail_entries, detail_key, detail_phrase
 from app.scale import scale_entries, scale_phrase, numeric_values, SCALE_RETENTION
+from app.inline_direction import expand_request_segments, request_segments, focus_duration_exceeds
+from app.camera_notes import camera_note_entries
 
 SECTIONS = ("subject_definitions", "summary", "retention_analysis",
             "detailed_description", "overall_soundscape", "non_diegetic_music")
@@ -72,6 +74,23 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
                              interpretation=plan, issues=[plan.question])
     narrative = plan.narrative_en
     assert narrative is not None
+    notes = camera_note_entries(data)
+    translated_notes = plan.camera_notes_en or {}
+    missing_notes = [key for key in notes if not translated_notes.get(key, '').strip().strip('.')]
+    if missing_notes:
+        raise StructuralError('Il modello ha omesso la traduzione delle note di regia (' + ', '.join(missing_notes)
+            + '). Le note sono obbligatorie. Ricompila il prompt.')
+    if set(translated_notes) - set(notes):
+        raise StructuralError('Il modello ha aggiunto note di regia non richieste. Ricompila il prompt.')
+    known_notes = {u.token for u in data.active_units} | {f'<Picture {p.slot}>' for p in data.active_pictures}
+    known_notes |= {a.token for a in data.audio_references} | {v.token for v in data.active_videos}
+    for key, text in translated_notes.items():
+        if (re.search(r'[{}\r\n]|\[Shot|\[\[regia:|\(S\d+\)', text)
+                or any(section + ':' in text for section in SECTIONS)
+                or set(re.findall(r'<[^>]*>', text)) - known_notes
+                or any(char in re.sub(r'<[^>]*>', '', text) for char in '<>')):
+            raise StructuralError(f'Le note di regia tradotte ({key}) contengono marcatori o riferimenti non validi. Ricompila il prompt.')
+    narrative = expand_request_segments(data, narrative, StructuralError, translated_notes)
     scales = scale_entries(data)
     translated_scales = plan.scales_en or {}
     if set(translated_scales) != set(scales):
@@ -289,6 +308,19 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
             label = speech_label(source, hasattr(source, 'slot'))
             raise StructuralError(f'{label}: la traduzione del tono deve essere una breve espressione, senza dialoghi o marcatori. Ricompila.')
 
+    performances = plan.dialogue_performances_en or {}
+    if set(performances) - set(dialogue_by_id):
+        raise StructuralError('Il modello ha associato indicazioni interpretative a battute non disponibili. Ricompila il prompt.')
+    for source_id, phrase in performances.items():
+        source = dialogue_by_id[source_id]
+        label = speech_label(source, source_id in audio_speech)
+        if source_id in audio_speech and source.mode == 'copy':
+            raise StructuralError(f'{label}: la modalità Copia conserva la resa della registrazione e non ammette nuove indicazioni interpretative.')
+        if (not phrase.strip() or len(phrase) > 500 or any(char in phrase for char in '<>{}[]\r\n')
+                or phrase.rstrip().endswith(('.', '!', '?', ':', ';', ','))
+                or re.search(r'\(S\d+\)|\b(?:' + '|'.join(SECTIONS) + r'):', phrase)):
+            raise StructuralError(f'{label}: l’indicazione interpretativa deve essere una breve espressione, senza dialoghi o marcatori. Ricompila.')
+
     def speech(match):
         d = dialogue_by_id[match[1]]
         copy_instruction = ""
@@ -320,12 +352,15 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         if match["listener"]:
             listener_cue = f"<Subject {match['listener']}> listens with lips completely closed throughout the off-screen line. "
         phrases = [phrase for audio in tone_sources for phrase in voice_phrases(audio, translated_tones)]
+        if match[1] in performances:
+            phrases.append(performances[match[1]])
         tone = ', ' + ', '.join(phrases) if phrases else ''
         return (listener_cue + copy_instruction + lip_sync_cue + timing + f"{label} (S{number}){visibility} {verb}{tone}: "
                 f"<d>[{d.language}] {text}</d>.")
 
     narrative = DIALOGUE_EVENT.sub(speech, narrative)
-    narrative = CAMERA_EVENT.sub(lambda match: camera_instruction(camera), narrative)
+    narrative = CAMERA_EVENT.sub(lambda match: ' '.join(phrase for phrase in
+        [camera_instruction(camera), translated_notes.get('main', '')] if phrase), narrative)
     narrative = GUIDE_EVENT.sub(lambda match:guide_text(*guides[match[1]]),narrative)
     continuation=next((v for v in data.active_videos if v.id==data.continuity.video_id),None)
     if continuation:
@@ -342,7 +377,8 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         return ", ".join(labels) if labels else "no explicit appearance"
 
     detailed = SHOT_EVENT.sub(
-        lambda match: shot_instruction(cues[int(match[1][1:])-1], int(match[1][1:])-1), narrative
+        lambda match: shot_instruction(cues[int(match[1][1:])-1], int(match[1][1:])-1)
+            + (translated_notes[match[1]] + ' ' if match[1] in translated_notes else ''), narrative
     ) if cues else "[Shot 1] " + narrative
     definitions, retention = [], []
     motion_bindings = subject_motion_bindings(data)
@@ -459,8 +495,13 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
                 detailed, soundscape, "N/A")
     prompt = "\n\n".join(f"{key}:\n{value}" for key, value in zip(SECTIONS, contents))
     issues = []
+    if focus_duration_exceeds(data, duration):
+        issues.append('Il cambio di fuoco deve terminare entro la durata utile del cut. Rivedi inizio e durata.')
     if cues and cues[-1]["at_s"] >= duration:
         issues.append("L’ultimo cambio d’inquadratura deve precedere la fine della durata utile del cut.")
+    if any(event.get('at_s', event.get('delay_s', 0)) >= duration
+           for segment in request_segments(data) for event in segment['events'] if 'camera_id' in event):
+        issues.append('Il tempo del blocco Regia deve precedere la fine del cut.')
     if any(p.role=='frame_anchor' and p.guidance.anchor=='keyframe' and p.guidance.at_s>=duration for p in data.active_picture_guides):
         issues.append('Il keyframe deve cadere prima della fine della durata utile del cut.')
     if not 4 <= duration <= 15 or plan.estimated_duration_s > 15:

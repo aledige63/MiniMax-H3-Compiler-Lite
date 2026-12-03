@@ -1,0 +1,25 @@
+Mac Apple Silicon acceptance — 1.5.0 with assisted updates
+
+1. Install native Python 3.12, extract the macos-arm64 ZIP into a new writable
+   local folder and open Avvia.command. Do not use the Windows package.
+2. Use a separate trial archive for initial acceptance. Do not point at live
+   data without saving, stopping its server and verifying a backup first.
+   Default: ~/Library/Application Support/MiniMax H3 Compiler Lite/data.
+   For an isolated trial in Terminal, in the extracted folder:
+   python3.12 -X utf8 start.py --data-dir "$HOME/MiniMax-1.5-trial/data" --port 18768
+3. The browser should open only when the server is ready. Test direction,
+   optics/focus, enrichment and images following GUIDA-1.5.0-EN.md. Only explicit
+   generation/analysis commands call models.
+4. In Settings > Updates check the installed version and Check for updates.
+   1.5.0 enables future releases: before publication it must not download or
+   install the older 1.1.1.
+5. Once a later release exists, use Update in the same page. Save work in other
+   browsers, confirm and keep Avvia open. Verify the new version and preserved
+   projects/versions afterward. Ordinary updates need none of the trial commands.
+6. Stop with Ctrl+C in Avvia; check reopening with the same Avvia. Keep the
+   original installation folder.
+Short everyday/recovery guide: AGGIORNAMENTI-EN.md.
+
+If the trial used --data-dir and --port, reopen it with the same command and
+arguments. Avvia without arguments uses the default archive. Automatic restart
+during an update preserves the launch arguments.

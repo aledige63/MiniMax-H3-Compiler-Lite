@@ -121,7 +121,10 @@ class M4ApiTests(unittest.TestCase):
     def tearDown(self):
         self.fake.release.set();self.client.__exit__(None,None,None);self.temp.cleanup()
     def view(self):return self.client.get(f'/api/cuts/{self.cut}').json()
-    def command(self,**fields):return dict(command_id=str(uuid4()),expected_revision=self.view()['revision'],**fields)
+    def command(self, **fields):
+        if fields.get('kind') in {'picture', 'unit'} and 'reference_id' not in fields:
+            fields.setdefault('name', f"Fixture {fields['kind']} {uuid4()}")
+        return dict(command_id=str(uuid4()), expected_revision=self.view()['revision'], **fields)
     def save(self,raw):
         response=self.client.put(f'/api/cuts/{self.cut}/draft',json=self.command(input=raw))
         self.assertEqual(response.status_code,200,response.text);return response.json()

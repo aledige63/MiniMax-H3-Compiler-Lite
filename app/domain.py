@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 from app.direction import CameraDirection, GuideUsage, IMAGE_GUIDE_ROLES, VIDEO_GUIDE_ROLES, validate_direction
 from app.shots import CameraPreset, shot_cues
+from app.inline_direction import CameraBlock, validate_camera_blocks
 from app.validation import completion_issues
 from app.voice import validate_voice_fields
 from app.image_profiles import CATEGORIES, LEVELS, VIEWS
@@ -351,6 +352,7 @@ class CompileInput(DTO):
     camera: CameraDirection | None = None
     soundscape_text: str = Field(default="", exclude_if=lambda value: value == "")
     shot_presets: list[CameraPreset] = Field(default_factory=list, exclude_if=lambda value: not value)
+    camera_blocks: list[CameraBlock] = Field(default_factory=list, exclude_if=lambda value: not value)
 
     @model_validator(mode="before")
     @classmethod
@@ -528,6 +530,7 @@ class CompileInput(DTO):
                 if missing:
                     raise ValueError(f"{label} — riferimenti non disponibili nel cut: {', '.join(sorted(missing))}. Controlla le associazioni oppure scegli un richiamo dal menu #.")
         validate_direction(self)
+        validate_camera_blocks(self)
         cues = shot_cues(self.request, self.shot_presets, self.declared_duration_s)
         if cues and self.camera and self.camera.active:
             raise PydanticCustomError("shot_error", "Con gli Shot o i tag di inquadratura, rimuovi la regia generale del cut oppure salvala come inquadratura e richiamala nello Shot.")
@@ -592,13 +595,15 @@ class Interpretation(DTO):
     summary_en: str | None = Field(default=None, min_length=1, max_length=700)
     soundscape_en: str | None = Field(default=None, exclude_if=lambda value: value is None)
     voice_tones_en: dict[str, str] | None = Field(default=None, exclude_if=lambda value: value is None)
+    camera_notes_en: dict[str, str] | None = Field(default=None, exclude_if=lambda value: value is None)
+    dialogue_performances_en: dict[str, str] | None = Field(default=None, exclude_if=lambda value: value is None)
     physical_details_en: dict[str, PhysicalDetailTranslation] | None = Field(default=None, exclude_if=lambda value: value is None)
     scales_en: dict[str, ScaleTranslation] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @model_validator(mode="after")
     def proposal_or_question(self):
         if self.question is not None:
-            if not self.question.strip() or self.narrative_en is not None or self.estimated_duration_s is not None or self.summary_en is not None or self.soundscape_en is not None or self.voice_tones_en is not None or self.physical_details_en is not None or self.scales_en is not None:
+            if not self.question.strip() or self.narrative_en is not None or self.estimated_duration_s is not None or self.summary_en is not None or self.soundscape_en is not None or self.voice_tones_en is not None or self.camera_notes_en is not None or self.dialogue_performances_en is not None or self.physical_details_en is not None or self.scales_en is not None:
                 raise ValueError("Una domanda non contiene una proposta parziale.")
         elif not (self.narrative_en or "").strip() or self.estimated_duration_s is None:
             raise ValueError("La proposta richiede narrazione e stima.")
@@ -639,7 +644,7 @@ class ManualPromptCommand(DTO):
 class Metrics(DTO):
     model: str
     digest: str
-    task: Literal["text_compile", "image_analyze", "image_character_sheet", "image_object_sheet", "vision_trial", "description_translate", "audio_asr"] = "text_compile"
+    task: Literal["text_compile", "image_analyze", "image_character_sheet", "image_object_sheet", "image_outfit_sheet", "vision_trial", "description_translate", "audio_asr", "request_enhance"] = "text_compile"
     inference_calls: int
     input_hash: str
     input_chars: int

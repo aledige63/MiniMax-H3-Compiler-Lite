@@ -1,5 +1,29 @@
 # Registro delle modifiche
 
+## 1.5.0 — 2 dicembre 2026, preparata e non pubblicata
+
+- Aggiornamenti assistiti da Impostazioni: verifica, backup, prova su copia dati, riavvio e recupero; pacchetto Mac dedicato oltre a Windows.
+
+
+- Popup + Regia con blocchi blu al cursore, tempi assoluti/relativi e note
+  tradotte nella stessa chiamata; omissioni segnalate.
+- Schede Ripresa, Ottica e resa, Fuoco con controlli condizionali, profondità
+  di campo, bersagli indipendenti e transizione di fuoco una sola volta.
+- Arricchisci richiesta con quattro livelli, Alto più sviluppato e Massimo
+  creativo integrato; originali protetti, aggiunte modificabili, Applica/Scarta.
+  Corretto il falso blocco delle menzioni del corpo; contrasti/dubbi segnalati.
+- Più spazio per le risposte testuali lunghe e diagnostica distinta dei limiti.
+  Indicazioni interpretative delle battute e precisione dei gesti preservate.
+- Riuso libreria compatibile con modifiche non salvate agli slot.
+- Nomi obbligatori e univoci per immagini/Subject, anche nelle rinomine;
+  duplicati preesistenti conservati.
+- Abbigliamento multivista con originale completo, descrizione unica e Usa/Scarta.
+- Guide IT/EN, istruzioni di aggiornamento e collaudo Windows aggiornate.
+
+531 test Python eseguiti (530 superati, uno saltato su Mac), 146 JavaScript
+superati. Collaudo nativo Windows del nuovo ZIP e resa H3 esterna da verificare.
+Nessuna migrazione SQLite; prompt, snapshot, versioni e media preservati.
+
 ## 1.1.1 — 28 novembre 2026
 
 - Prompt guida: limite interno aumentato da 2.500 a 10.000 caratteri per usare

@@ -16,13 +16,16 @@ MiniMax H3 esterno.
 [note sulle dipendenze](THIRD-PARTY-NOTICES.md).
 
 
-## Versione stabile 1.1.1
+## Release stabile 1.5.0
 
-Corretti i falsi rifiuti di ambienti e summary con guide movimento. Prompt guida
-fino a 10.000 caratteri, contatore e diagnostica precisi. Utilizzo manuale di
-Stage dalla v0.9.0; versioni salvate conservate.
+Regia al cursore; ottica, resa e fuoco; arricchimento della richiesta a quattro
+livelli; abbigliamento multivista; nomi univoci e correzioni della libreria.
+Aggiornamenti assistiti da Impostazioni con download verificato, backup e prova
+prima del passaggio. ZIP dedicati Windows x64 e Mac Apple Silicon.
 
-[Note di rilascio](docs/RELEASE-1.1.1-IT.md) · [Changelog](CHANGELOG-IT.md) · [Guida Stage](docs/STAGE-IT.md) · [Schede oggetto](docs/OBJECT-SHEET-IT.md)
+[Scarica 1.5.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.5.0) ·
+[Guida rapida](docs/GUIDA-1.5.0-IT.md) · [Aggiornamenti](docs/AGGIORNAMENTI-IT.md) ·
+[Note di rilascio](docs/RELEASE-1.5.0-IT.md)
 
 ## Scaricamento e installazione
 
@@ -181,7 +184,7 @@ L'archivio di lavoro è separato dalla cartella dei sorgenti clonati:
 
 I dati già presenti in questi percorsi vengono riaperti. Prima di passare a
 questa copia da un'installazione operativa, salva, ferma il suo server e crea
-un backup verificato seguendo la [guida di backup e ripristino](packaging/LEGGIMI.txt).
+un backup verificato seguendo la [guida di backup e ripristino](packaging/stable-1.5.0/LEGGIMI.txt).
 Se usi un archivio personalizzato, passa esplicitamente lo stesso `--data-dir`.
 I dati conservati accanto a un'altra cartella sorgenti non vengono importati
 automaticamente.
@@ -235,11 +238,15 @@ selezioni dei modelli, versioni e un export.
 
 | Argomento | Italiano | English |
 |---|---|---|
-| Uso, backup e ripristino | [Guida utente](packaging/LEGGIMI.txt) | [User guide](packaging/README-EN.txt) |
-| Dipendenze | [Note dipendenze](packaging/NOTE-DIPENDENZE.txt) | [Dependency notes](packaging/DEPENDENCIES-EN.txt) |
+| Uso, backup e ripristino | [Guida utente](packaging/stable-1.5.0/LEGGIMI.txt) | [User guide](packaging/stable-1.5.0/README-EN.txt) |
+| Dipendenze | [Note dipendenze](packaging/stable-1.5.0/NOTE-DIPENDENZE.txt) | [Dependency notes](packaging/stable-1.5.0/DEPENDENCIES-EN.txt) |
 | Sviluppo e test | [Sviluppo](docs/DEVELOPMENT-IT.md) | [Development](docs/DEVELOPMENT-EN.md) |
 | Provenienza e ambito dei sorgenti | [Ambito sorgenti](docs/SOURCE-COPY-IT.md) | [Source notes](docs/SOURCE-COPY-EN.md) |
 
 Il [piano futuro](docs/ROADMAP.md) prevede la valutazione dell'integrazione con
 Stage tramite video guida esportato e relativo prompt camera. La modalità sarà
 definita dopo una prova di export; questa versione non la implementa.
+
+## Aggiornamenti assistiti
+
+Impostazioni → Aggiornamenti controlla le release stabili e gestisce backup verificato, prova su copia dei dati e riavvio. Pacchetti Windows e Mac disponibili. [Procedura](docs/AGGIORNAMENTI-IT.md).

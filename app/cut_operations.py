@@ -218,7 +218,7 @@ class CutOperations:
                 state["next_subject"] = max(state["next_subject"], n + 1)
                 if n not in state["subject_numbers"]:
                     state["subject_numbers"].append(n)
-                data.setdefault("active_units", []).append({"subject": n, "name": "", "role": "character",
+                data.setdefault("active_units", []).append({"subject": n, "name": command.name or "", "role": "character",
                     "description_en": "", "confirmed": False, "sources": []})
             elif command.kind == "picture":
                 pictures = data.setdefault("pictures", [])
@@ -228,7 +228,7 @@ class CutOperations:
                 slot = next(n for n in range(1, 10) if n not in used)
                 picture_id = str(uuid4())
                 state["picture_ids"].append(picture_id)
-                pictures.append({"id": picture_id, "slot": slot, "name": "", "role": "identity",
+                pictures.append({"id": picture_id, "slot": slot, "name": command.name or "", "role": "identity",
                     "description_en": "", "confirmed": False, "linked_to_h3": False})
             else:
                 dialogue_id = self._available_dialogue(state)

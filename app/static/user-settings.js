@@ -120,6 +120,13 @@ export function createUserSettings(document, { request, commandId, reloadModels,
     if (!trialRunning) status("trial-status", "");
     status("access-status", "");
   }
-  return { load, trial, refreshLanguage };
+  function hasUnsavedChanges() {
+    return Boolean(saved && ($("ollama-url").value.trim() !== saved.ollama_url ||
+      Number($("llm-timeout").value) !== saved.timeout_s || $("openai-key").value || $("remove-openai-key").checked) ||
+      access && ($("access-enabled").checked !== access.enabled || $("current-password").value ||
+        $("new-password").value || $("confirm-password").value));
+  }
+  return { load, trial, refreshLanguage, hasUnsavedChanges };
+
 }
 import { diagnostic, t, tr } from "./i18n.js";

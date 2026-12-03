@@ -1,5 +1,7 @@
 """API locale con archivio condiviso e assistenza multimodale M3."""
 from contextlib import asynccontextmanager, closing
+import asyncio
+import hmac
 import json
 from pathlib import Path
 from urllib.parse import urlparse
@@ -19,7 +21,10 @@ from app.contracts import (AddItemCommand, AddSourceCommand, AttachMediaCommand,
                            PasswordCommand, ReuseCommand, RevisionCommand, TrashCommand, LibraryTrashCommand, WebCompileCommand, WebManualPromptCommand,
                            AssistanceCommand, ModelSettingsCommand, AttachOutputCommand, ReuseContextCommand, ImportDialoguesCommand,
                            ExportSelection, PurgeSelection, PurgeCommand, SaveCameraPresetCommand)
-from app.contracts import AccessSettingsCommand, ConnectionSettingsCommand, ConnectionTrialCommand
+from app.contracts import AccessSettingsCommand, ConnectionSettingsCommand, ConnectionTrialCommand, EnhancementCommand, EnhancementApplyCommand
+from app.enhancement import Enhancement
+from app.updates import Updates
+from app.contracts import UpdateCheckCommand, UpdateInstallCommand
 from app.connections import Connections
 from app.access import Access, loopback
 from app.media import MAX_UPLOAD_BYTES, MAX_AUDIO_BYTES, MediaStore, AudioStore
@@ -33,7 +38,8 @@ from app.validation import validation_messages
 from app.exporting import ExportService, text_document, print_document, filename
 
 
-def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, connection_factory=None):
+def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, connection_factory=None,
+               update_root=None, startup_token=None, startup_pending=False, update_trial=False):
     root = Path(__file__).resolve().parent.parent
     repository = Repository(Path(data_dir) if data_dir else root / "data")
     access = Access(repository, lan=lan)
@@ -43,8 +49,12 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
     connections = Connections(repository, factory=connection_factory)
     ollama = client if client is not None else connections
     assistance = Assistance(repository, ollama, media_store, audio_store)
-    worker = JobWorker(repository, ollama, assistance=assistance, connections=connections)
+    enhancement = Enhancement(repository, ollama)
+    worker = JobWorker(repository, ollama, assistance=assistance, connections=connections, enhancement=enhancement)
     exports = ExportService(repository)
+    updates = Updates(root, repository, install_root=update_root, token=startup_token,
+                      pending=startup_pending, trial=update_trial)
+    mutation_gate = asyncio.Lock()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -54,8 +64,10 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
     app = FastAPI(title="MiniMax H3 Compiler Lite", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.repository, app.state.worker, app.state.access = repository, worker, access
     app.state.assistance = assistance
+    app.state.enhancement = enhancement
     app.state.connections = connections
     app.state.exports = exports
+    app.state.updates = updates
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]", *(allowed_hosts or [])])
 
     @app.middleware("http")
@@ -67,17 +79,69 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
             parsed = urlparse(origin)
             if parsed.scheme not in {"http", "https"} or parsed.netloc != request.headers.get("host"):
                 return JSONResponse({"detail": {"code": "invalid_input", "message": "Origine della richiesta non consentita."}}, status_code=403)
-        if request.url.path.startswith('/api/') and request.url.path not in {'/api/access/status', '/api/access/login'}:
+        internal_update = (loopback(request) and bool(updates.token) and
+            hmac.compare_digest(request.headers.get('x-h3-startup', ''), updates.token) and
+            request.url.path in {'/api/updates/readiness', '/api/updates/accept-startup'})
+        if request.url.path.startswith('/api/') and not internal_update and request.url.path not in {'/api/access/status', '/api/access/login'}:
             try:
                 access.authorize(request)
             except StoreError as exc:
                 return JSONResponse({'detail': {'code': exc.code, 'message': exc.message}}, status_code=exc.status)
-        response = await call_next(request)
+        if request.method not in {'GET', 'HEAD', 'OPTIONS'} and request.url.path.startswith('/api/') and not internal_update:
+            # Include already-running writes in the barrier before accepting an update.
+            async with mutation_gate:
+                if (updates.installing or updates.startup_pending) and request.url.path != '/api/updates/install':
+                    return JSONResponse({'detail': {'code': 'update_maintenance', 'message':
+                        'Aggiornamento in corso. I dati sono protetti; attendi il riavvio.'}}, status_code=503)
+                response = await call_next(request)
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers['Referrer-Policy'] = 'same-origin'
         response.headers['X-Frame-Options'] = 'DENY'
         return response
+
+    def startup_allowed(request):
+        return (loopback(request) and bool(updates.token) and
+                hmac.compare_digest(request.headers.get('x-h3-startup', ''), updates.token))
+
+    @app.get('/api/updates/readiness')
+    def update_readiness(request: Request):
+        if not startup_allowed(request):
+            raise StoreError('forbidden', 'Controllo di avvio riservato.', 403)
+        with closing(repository.connect()) as db:
+            schema = int(db.execute("SELECT value FROM settings WHERE key='schema_version'").fetchone()[0])
+        return {'token': updates.token, 'version': updates.current_version, 'schema': schema,
+                'accepted': not updates.startup_pending}
+
+    @app.post('/api/updates/accept-startup')
+    def accept_startup(request: Request):
+        if not startup_allowed(request):
+            raise StoreError('forbidden', 'Controllo di avvio riservato.', 403)
+        updates.startup_pending = False
+        return {'accepted': True}
+
+    @app.get('/api/updates/status')
+    def update_status(request: Request):
+        return updates.status(loopback(request))
+
+    @app.post('/api/updates/check')
+    async def check_updates(request: Request):
+        if not loopback(request):
+            raise StoreError('forbidden', 'Cerca e installa aggiornamenti dal computer che ospita il Compiler.', 403)
+        await body(request, UpdateCheckCommand)
+        return await run_in_threadpool(updates.check)
+
+    @app.post('/api/updates/install', status_code=202)
+    async def install_update(request: Request):
+        if not loopback(request):
+            raise StoreError('forbidden', 'Cerca e installa aggiornamenti dal computer che ospita il Compiler.', 403)
+        command = await body(request, UpdateInstallCommand)
+        def submit():
+            with connections.lock:
+                return updates.install(command, inference_busy())
+        return await run_in_threadpool(submit)
 
     @app.get('/api/access/status')
     def access_status(request: Request):
@@ -286,6 +350,24 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
     def assistance_job(id: UUID):
         return assistance.job(id)
 
+    @app.post('/api/cuts/{cut_id}/enhancement', status_code=202)
+    async def request_enhancement(cut_id: UUID, request: Request):
+        command = await body(request, EnhancementCommand)
+        def submit():
+            with connections.lock:
+                id = enhancement.create(cut_id, command)
+                worker.submit_enhancement(id)
+                return assistance.job(id)
+        return await run_in_threadpool(submit)
+
+    @app.post('/api/cuts/{cut_id}/enhancement/{id}/apply')
+    async def apply_enhancement(cut_id: UUID, id: UUID, request: Request):
+        return enhancement.apply(cut_id,id,await body(request,EnhancementApplyCommand))
+
+    @app.post('/api/cuts/{cut_id}/enhancement/{id}/dismiss')
+    async def dismiss_enhancement(cut_id: UUID, id: UUID, request: Request):
+        return enhancement.dismiss(cut_id,id,await body(request,RevisionCommand))
+
     @app.post('/api/cuts/{cut_id}/assistance/{id}/dismiss')
     async def dismiss_assistance(cut_id: UUID, id: UUID, request: Request):
         return assistance.dismiss(cut_id, id, await body(request, RevisionCommand))
@@ -349,6 +431,10 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
     @app.get('/api/projects/{project_id}/library')
     def library(project_id: UUID, scene_id: UUID | None = None):
         return repository.library(project_id,scene_id)
+
+    @app.get('/api/projects/{project_id}/library/name-check')
+    def check_library_name(project_id: UUID, kind: Literal['picture','unit'], name: str):
+        return repository.check_library_name(project_id, kind, name)
 
     @app.put('/api/projects/{project_id}/library/{kind}/{reference_id}/trash')
     async def trash_library(project_id: UUID, kind: Literal['picture','unit'], reference_id: UUID, request: Request):

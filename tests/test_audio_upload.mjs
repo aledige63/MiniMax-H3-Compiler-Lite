@@ -54,3 +54,28 @@ test('un drop rifiutato non crea tracce vuote; un file valido riempie prima quel
   assert.equal(attached[0][0],'a8');
   assert.equal(attached[0][2].id,'valid-media');
 });
+
+test('annullare il nome di una foto interrompe il drop senza caricare file o creare righe vuote',async()=>{
+  let uploaded=0, asked=0;
+  const context={
+    draft:{pictures:[]},
+    addItem:async(kind,name)=>{assert.equal(kind,'picture');assert.equal(name,'Arianna.png');asked++;return false;},
+    uploadPicture:async()=>{uploaded++;},
+    feedback(){throw new Error('Un drop annullato non è un caricamento riuscito');},
+  };
+  Object.assign(context,{t,tr,diagnostic,uiLanguage});vm.createContext(context);vm.runInContext(uploadSource,context);
+  await context.uploadFiles('picture',[{name:'Arianna.png'},{name:'Second.png'}]);
+  assert.equal(asked,1);assert.equal(uploaded,0);assert.equal(context.draft.pictures.length,0);
+});
+
+test('il drop associa il file soltanto alla nuova immagine con nome confermato',async()=>{
+  const attached=[];
+  const context={
+    draft:{pictures:[{id:'existing',name:'Existing'}]},
+    addItem:async(kind,name)=>{assert.equal(name,'Arianna.png');context.draft.pictures.push({id:'new',name});return true;},
+    uploadPicture:async(id,file)=>attached.push([id,file.name]),feedback(){},
+  };
+  Object.assign(context,{t,tr,diagnostic,uiLanguage});vm.createContext(context);vm.runInContext(uploadSource,context);
+  await context.uploadFiles('picture',[{name:'Arianna.png'}]);
+  assert.deepEqual(attached,[['new','Arianna.png']]);assert.equal(context.draft.pictures[0].name,'Existing');
+});

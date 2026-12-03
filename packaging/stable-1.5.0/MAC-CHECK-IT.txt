@@ -1,0 +1,26 @@
+Collaudo Mac Apple Silicon — 1.5.0 con aggiornamenti assistiti
+
+1. Installare Python 3.12 nativo, estrarre lo ZIP macos-arm64 in una cartella
+   locale nuova e aprire Avvia.command. Non usare il pacchetto Windows.
+2. Per il primo collaudo usare un archivio di prova separato; non puntare a un
+   archivio operativo senza averlo prima salvato, fermato e verificato il backup.
+   I dati standard sono in ~/Library/Application Support/MiniMax H3 Compiler Lite/data.
+   Per una prova da Terminale nella cartella estratta:
+   python3.12 -X utf8 start.py --data-dir "$HOME/MiniMax-prova-1.5/data" --port 18768
+3. Verificare che il browser si apra solo quando il server è pronto. Provare
+   Regia, ottica/fuoco, Arricchisci e Immagini secondo GUIDA-1.5.0-IT.md.
+   Le inferenze partono soltanto premendo i comandi espliciti.
+4. In Impostazioni > Aggiornamenti verificare versione installata e Cerca
+   aggiornamenti. La 1.5.0 abilita le release successive: prima della sua
+   pubblicazione non deve scaricare o installare la vecchia 1.1.1.
+5. Quando ci sarà una release successiva, usare Aggiorna dalla stessa pagina:
+   salvare il lavoro negli altri browser, confermare e lasciare Avvia aperto.
+   Controllare nuova versione e conservazione di progetti/versioni al ritorno.
+   Non occorre ripetere i comandi del collaudo per ogni aggiornamento ordinario.
+6. Chiudere con Ctrl+C nella finestra di Avvia; verificare di poter riaprire
+   usando lo stesso Avvia. La cartella iniziale va conservata.
+Guida breve per uso ordinario e recupero: AGGIORNAMENTI-IT.md.
+
+Se la prova è stata avviata con --data-dir e --port, per riaprirla ripetere
+lo stesso comando con gli stessi argomenti; Avvia senza argomenti usa l’archivio
+predefinito. Il riavvio automatico durante l’aggiornamento mantiene gli argomenti.

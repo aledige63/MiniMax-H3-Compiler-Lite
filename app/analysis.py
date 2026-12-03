@@ -15,10 +15,12 @@ from app.image_profiles import MAX_DESCRIPTION_CHARS, analysis_instruction, reso
 ANALYSIS_VERSION = 'vision-profiles-v3-1280-budget4096'
 CHARACTER_SHEET_VERSION = 'vision-character-sheet-v6-unified-1280'
 OBJECT_SHEET_VERSION = 'vision-object-sheet-v1-unified-1280'
-SHEET_ANALYSIS_TASKS = {'image_character_sheet', 'image_object_sheet'}
+OUTFIT_SHEET_VERSION = 'vision-outfit-sheet-v1-unified-1280'
+SHEET_ANALYSIS_TASKS = {'image_character_sheet', 'image_object_sheet', 'image_outfit_sheet'}
 IMAGE_ANALYSIS_TASKS = {'image_analyze'} | SHEET_ANALYSIS_TASKS
 CHARACTER_SHEET_ROLES = {'identity', 'appearance'}
 OBJECT_SHEET_ROLES = {'object', 'appearance'}
+OUTFIT_SHEET_CATEGORIES = {'outfit': {'clothing','accessory'}, 'shoes': {'footwear'}, 'appearance': {'clothing','footwear','accessory'}}
 TRANSLATION_VERSION = 'reference-translation-v2-budget4096'
 # Il budget comprende anche il ragionamento interno: alcuni renderer Ollama
 # continuano a usarlo con think=False. Non estrarre mai descrizioni da thinking.
@@ -101,7 +103,7 @@ def infer(client, kind, model, digest, fingerprint, *, content=None, role=None, 
         elif kind in IMAGE_ANALYSIS_TASKS:
             settings = analysis or resolved_analysis(dict(role=role))
             instruction = analysis_instruction(settings, ROLE_INSTRUCTIONS.get(role, ''),
-                sheet=kind == 'image_character_sheet', object_sheet=kind == 'image_object_sheet')
+                sheet=kind == 'image_character_sheet', object_sheet=kind == 'image_object_sheet', outfit_sheet=kind == 'image_outfit_sheet')
             schema = {'type': 'object', 'properties': {'description': {'type': 'string'}}, 'required': ['description'], 'additionalProperties': False}
             message = {'role': 'user', 'content': instruction, 'images': [encoded_image(content)]}
         else:
@@ -146,8 +148,9 @@ def infer(client, kind, model, digest, fingerprint, *, content=None, role=None, 
                     # Un rear-view mirror è una parte dell'oggetto, non un commento sulla vista.
                     prose = re.sub(r'\b(?:rear|side)[ -]view\s+mirrors?\b', '', prose, flags=re.IGNORECASE)
                 object_layout = kind == 'image_object_sheet' and re.search(r'\b(?:object|vehicle|product|reference) sheets?\b', prose, re.IGNORECASE)
-                if SHEET_LAYOUT.search(prose) or SHEET_VIEW_COMMENTARY.search(prose) or object_layout:
-                    raise OllamaError('object_sheet_layout_description' if kind == 'image_object_sheet' else 'sheet_layout_description')
+                outfit_layout = kind == 'image_outfit_sheet' and re.search(r'\b(?:outfit|garment|clothing|footwear|accessory|product|reference) sheets?\b|\b(?:shown|depicted|presented|seen)\b.{0,30}\b(?:angles|perspectives)\b',prose,re.I)
+                if SHEET_LAYOUT.search(prose) or SHEET_VIEW_COMMENTARY.search(prose) or object_layout or outfit_layout:
+                    raise OllamaError('outfit_sheet_layout_description' if kind == 'image_outfit_sheet' else 'object_sheet_layout_description' if kind == 'image_object_sheet' else 'sheet_layout_description')
             result = AssistanceResult(status='proposal', text=description.strip(), language='English', warnings=warnings)
     except (OllamaError, ValueError, TypeError, KeyError) as exc:
         code = exc.code if isinstance(exc, OllamaError) else 'invalid_response'
@@ -158,6 +161,7 @@ def infer(client, kind, model, digest, fingerprint, *, content=None, role=None, 
             'truncated_response': 'Risposta del modello interrotta al limite di output: nessuna proposta completa. Riprova esplicitamente o scegli un altro modello.',
             'invalid_response': 'La risposta del modello non rispetta il formato della descrizione richiesto. Puoi riprovare esplicitamente o scegliere un altro modello.',
             'sheet_layout_description': 'Il modello ha descritto i riquadri o le viste invece di una descrizione unica del personaggio. La descrizione corrente è conservata. Riprova esplicitamente l’analisi o inserisci il testo manualmente.',
+            'outfit_sheet_layout_description': 'Il modello ha descritto i riquadri o le viste invece di una descrizione unica dell’abbigliamento. La descrizione corrente è conservata. Riprova esplicitamente l’analisi o inserisci il testo manualmente.',
             'object_sheet_layout_description': 'Il modello ha descritto i riquadri o le viste invece di una descrizione unica dell’oggetto. La descrizione corrente è conservata. Riprova esplicitamente l’analisi o inserisci il testo manualmente.',
             'context_exhausted': 'Il modello ha esaurito il contesto disponibile per questa richiesta. Puoi scegliere un altro modello o un proxy più semplice.',
             'service_unreachable': 'Il servizio selezionato non è raggiungibile. Controlla la connessione e riprova esplicitamente.',

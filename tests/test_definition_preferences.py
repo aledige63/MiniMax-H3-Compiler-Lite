@@ -145,7 +145,10 @@ class DefinitionApiTests(unittest.TestCase):
     def tearDown(self):
         self.client.__exit__(None,None,None);self.temp.cleanup()
     def view(self): return self.client.get(f'/api/cuts/{self.cut}').json()
-    def command(self,**extra): return dict(command_id=str(uuid4()),expected_revision=self.view()['revision'],**extra)
+    def command(self, **extra):
+        if extra.get('kind') in {'picture', 'unit'} and 'reference_id' not in extra:
+            extra.setdefault('name', f"Fixture {extra['kind']} {uuid4()}")
+        return dict(command_id=str(uuid4()), expected_revision=self.view()['revision'], **extra)
     def save(self,raw):
         result=self.client.put(f'/api/cuts/{self.cut}/draft',json=self.command(input=raw))
         self.assertEqual(result.status_code,200,result.text);return result.json()

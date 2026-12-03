@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from scripts import launcher
-from scripts.build_packages import build, verify_archive
+from scripts.build_packages import build, verify_archive, safe_path
 from scripts.guided_server import GuidedServer
 import uvicorn
 
@@ -25,13 +25,21 @@ class PackagingTests(unittest.TestCase):
                 if started:
                     thread.return_value.start.assert_called_once()
 
-    def test_stable_windows_zip_is_reproducible_and_contains_verified_runtime(self):
+    def test_windows_and_mac_zips_are_reproducible_with_verified_update_metadata(self):
+        for name in ['.updates/state.json', '.updates/releases/previous/app/api.py', '.bootstrap/service.lock']:
+            with self.assertRaises(ValueError):
+                safe_path(name)
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             first = build(output)
             self.assertEqual(first, build(output))
-            self.assertEqual({p['platform'] for p in first['packages']}, {'windows-x64'})
+            self.assertEqual({p['platform'] for p in first['packages']}, {'windows-x64', 'macos-arm64'})
+            updates = json.loads((output / 'UPDATE-MANIFEST.json').read_text())
+            self.assertEqual(updates['protocol'], 1)
+            self.assertEqual(updates['database_schema'], 8)
+            self.assertEqual(set(updates['packages']), {'windows-x64', 'macos-arm64'})
             for package in first['packages']:
+                self.assertEqual(updates['packages'][package['platform']]['sha256'], package['sha256'])
                 path = output / package['file']
                 manifest = verify_archive(path)
                 self.assertEqual(manifest['compiler_source_commit'], first['compiler_source_commit'])

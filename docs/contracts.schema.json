@@ -64,6 +64,18 @@
           ],
           "title": "Kind",
           "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
         }
       },
       "required": [
@@ -119,6 +131,7 @@
             "image_analyze",
             "image_character_sheet",
             "image_object_sheet",
+            "image_outfit_sheet",
             "vision_trial",
             "description_translate",
             "audio_asr"
@@ -226,6 +239,58 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Metrics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "enhancement_parts": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EnhancementPart"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enhancement Parts"
+        },
+        "enhancement_mode": {
+          "anyOf": [
+            {
+              "const": "integrated",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enhancement Mode"
+        },
+        "enhancement_concept": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Enhancement Concept"
+        },
+        "enhancement_pose_review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnhancementPoseReview"
             },
             {
               "type": "null"
@@ -461,6 +526,25 @@
       "title": "AudioReference",
       "type": "object"
     },
+    "CameraBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^c[1-9][0-9]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "camera": {
+          "$ref": "#/$defs/CameraDirection"
+        }
+      },
+      "required": [
+        "id",
+        "camera"
+      ],
+      "title": "CameraBlock",
+      "type": "object"
+    },
     "CameraDirection": {
       "additionalProperties": false,
       "properties": {
@@ -566,9 +650,246 @@
           "maxLength": 1200,
           "title": "Notes",
           "type": "string"
+        },
+        "optics": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraOptics"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CameraFocus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "title": "CameraDirection",
+      "type": "object"
+    },
+    "CameraFocus": {
+      "additionalProperties": false,
+      "properties": {
+        "depth": {
+          "anyOf": [
+            {
+              "enum": [
+                "deep",
+                "medium",
+                "shallow",
+                "very_shallow",
+                "reset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depth"
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "subject",
+                "plane",
+                "rack",
+                "reset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FocusTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "from_target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FocusTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "to_target": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FocusTarget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 15,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration S"
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "enum": [
+                "slow",
+                "normal",
+                "fast"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speed"
+        }
+      },
+      "title": "CameraFocus",
+      "type": "object"
+    },
+    "CameraOptics": {
+      "additionalProperties": false,
+      "properties": {
+        "lens": {
+          "anyOf": [
+            {
+              "enum": [
+                "wide",
+                "normal",
+                "tele",
+                "reset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lens"
+        },
+        "character": {
+          "anyOf": [
+            {
+              "enum": [
+                "neutral",
+                "vintage",
+                "anamorphic",
+                "reset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Character"
+        },
+        "look": {
+          "anyOf": [
+            {
+              "enum": [
+                "digital",
+                "cinematic",
+                "film",
+                "reset"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Look"
+        },
+        "focal_mm": {
+          "anyOf": [
+            {
+              "maximum": 600,
+              "minimum": 8,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Focal Mm"
+        },
+        "aperture": {
+          "anyOf": [
+            {
+              "maximum": 64,
+              "minimum": 0.7,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Aperture"
+        },
+        "camera_model": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Camera Model",
+          "type": "string"
+        },
+        "reset_fields": {
+          "items": {
+            "enum": [
+              "focal_mm",
+              "aperture",
+              "camera_model"
+            ],
+            "type": "string"
+          },
+          "title": "Reset Fields",
+          "type": "array"
+        }
+      },
+      "title": "CameraOptics",
       "type": "object"
     },
     "CameraPart": {
@@ -771,6 +1092,13 @@
             "$ref": "#/$defs/CameraPreset"
           },
           "title": "Shot Presets",
+          "type": "array"
+        },
+        "camera_blocks": {
+          "items": {
+            "$ref": "#/$defs/CameraBlock"
+          },
+          "title": "Camera Blocks",
           "type": "array"
         }
       },
@@ -1308,6 +1636,36 @@
           "default": null,
           "title": "Voice Tones En"
         },
+        "camera_notes_en": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Camera Notes En"
+        },
+        "dialogue_performances_en": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dialogue Performances En"
+        },
         "physical_details_en": {
           "anyOf": [
             {
@@ -1809,6 +2167,18 @@
           "pattern": "^[a-z][a-z0-9_]*$",
           "title": "Dialogue Id",
           "type": "string"
+        },
+        "performance_en": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Performance En"
         }
       },
       "required": [
@@ -1842,6 +2212,214 @@
         "input"
       ],
       "title": "DraftCommand",
+      "type": "object"
+    },
+    "EnhancementApplyCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "format": "uuid",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "expected_revision": {
+          "minimum": 0,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "additions": {
+          "maxLength": 6000,
+          "minLength": 1,
+          "title": "Additions",
+          "type": "string"
+        },
+        "parts": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EnhancementPart"
+              },
+              "maxItems": 100,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parts"
+        }
+      },
+      "required": [
+        "command_id",
+        "expected_revision",
+        "additions"
+      ],
+      "title": "EnhancementApplyCommand",
+      "type": "object"
+    },
+    "EnhancementCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "format": "uuid",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "expected_revision": {
+          "minimum": 0,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "level": {
+          "enum": [
+            "basso",
+            "medio",
+            "alto",
+            "massimo"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        },
+        "model": {
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "expected_revision",
+        "level",
+        "input",
+        "model"
+      ],
+      "title": "EnhancementCommand",
+      "type": "object"
+    },
+    "EnhancementPart": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "description",
+            "action",
+            "reaction",
+            "source",
+            "creative"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 6000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "enum": [
+                "appearance",
+                "environment",
+                "eyes",
+                "mouth",
+                "hand",
+                "head",
+                "narrative"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Focus"
+        },
+        "source_id": {
+          "anyOf": [
+            {
+              "pattern": "^p[1-9][0-9]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Id"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ],
+      "title": "EnhancementPart",
+      "type": "object"
+    },
+    "EnhancementPoseReview": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "preserved",
+            "conflict",
+            "uncertain"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "source_quote": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Quote"
+        },
+        "proposal_quote": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Proposal Quote"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 400,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "EnhancementPoseReview",
       "type": "object"
     },
     "ExcludedPicture": {
@@ -1965,6 +2543,32 @@
         "finalized"
       ],
       "title": "FinalizeCommand",
+      "type": "object"
+    },
+    "FocusTarget": {
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "minimum": 1,
+          "title": "Subject",
+          "type": "integer"
+        },
+        "detail": {
+          "default": "subject",
+          "enum": [
+            "subject",
+            "face",
+            "eyes",
+            "as_requested"
+          ],
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject"
+      ],
+      "title": "FocusTarget",
       "type": "object"
     },
     "GuideMapping": {
@@ -2355,6 +2959,36 @@
           "default": null,
           "title": "Voice Tones En"
         },
+        "camera_notes_en": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Camera Notes En"
+        },
+        "dialogue_performances_en": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dialogue Performances En"
+        },
         "physical_details_en": {
           "anyOf": [
             {
@@ -2548,9 +3182,11 @@
             "image_analyze",
             "image_character_sheet",
             "image_object_sheet",
+            "image_outfit_sheet",
             "vision_trial",
             "description_translate",
-            "audio_asr"
+            "audio_asr",
+            "request_enhance"
           ],
           "title": "Task",
           "type": "string"
@@ -2800,6 +3436,9 @@
                   },
                   {
                     "$ref": "#/$defs/CameraPart"
+                  },
+                  {
+                    "$ref": "#/$defs/RequestSegmentPart"
                   }
                 ]
               },
@@ -2851,6 +3490,21 @@
           ],
           "default": null,
           "title": "Voice Tones En"
+        },
+        "camera_notes_en": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Camera Notes En"
         },
         "physical_details_en": {
           "anyOf": [
@@ -2935,6 +3589,18 @@
           ],
           "default": null,
           "title": "Listener Subject"
+        },
+        "performance_en": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Performance En"
         }
       },
       "required": [
@@ -3396,6 +4062,21 @@
       "title": "PurgeSelection",
       "type": "object"
     },
+    "RequestSegmentPart": {
+      "additionalProperties": false,
+      "properties": {
+        "segment_id": {
+          "pattern": "^r[1-9][0-9]*$",
+          "title": "Segment Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "segment_id"
+      ],
+      "title": "RequestSegmentPart",
+      "type": "object"
+    },
     "ReuseCommand": {
       "additionalProperties": false,
       "properties": {
@@ -3763,6 +4444,48 @@
         "trashed"
       ],
       "title": "TrashCommand",
+      "type": "object"
+    },
+    "UpdateCheckCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "format": "uuid",
+          "title": "Command Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id"
+      ],
+      "title": "UpdateCheckCommand",
+      "type": "object"
+    },
+    "UpdateInstallCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "format": "uuid",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "offer_id": {
+          "format": "uuid",
+          "title": "Offer Id",
+          "type": "string"
+        },
+        "version": {
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "offer_id",
+        "version"
+      ],
+      "title": "UpdateInstallCommand",
       "type": "object"
     },
     "VideoReference": {

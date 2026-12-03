@@ -1,4 +1,5 @@
 import { tr } from "./i18n.js";
+import {hasCameraExtras,cameraExtraLabels} from './camera-settings.js?v=optics-focus-v2';
 
 // Preview delle scelte esplicite; il modello le integra nella singola narrazione.
 export function cameraPreview(camera, options) {
@@ -8,10 +9,10 @@ export function cameraPreview(camera, options) {
   const movement=selected('movement');
   const motion=movement ? ['The camera',movement,selected('amplitude'),selected('speed')].filter(Boolean).join(' ') : '';
   const target=camera.subject?` · <Subject ${camera.subject}>`:'';
-  return [framing,motion].filter(Boolean).join('. ')+target;
+  return [[framing,motion].filter(Boolean).join('. ')+target,...cameraExtraLabels(camera,options)].filter(Boolean).join(' · ');
 }
 export function hasCameraSelection(camera) {
-  return Boolean(camera && (camera.framing || camera.angle || camera.movement || camera.notes?.trim()));
+  return Boolean(camera && (camera.framing || camera.angle || camera.movement || camera.notes?.trim() || hasCameraExtras(camera)));
 }
 
 export function cameraTag(name) {

@@ -1,5 +1,6 @@
 """Foreground loopback server for guided packages; opens the browser after startup."""
 import argparse
+import os
 import socket
 import sys
 import threading
@@ -26,6 +27,8 @@ def main():
     parser.add_argument('--port', type=int, default=8767)
     parser.add_argument('--data-dir', type=Path, required=True)
     parser.add_argument('--no-browser', action='store_true')
+    parser.add_argument('--host', choices=['127.0.0.1', '0.0.0.0'], default='127.0.0.1')
+    parser.add_argument('--allowed-host', action='append', default=[])
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error('La porta deve essere fra 1 e 65535.')
@@ -37,15 +40,31 @@ def main():
                 option = socket.SO_EXCLUSIVEADDRUSE if sys.platform == 'win32' else socket.SO_REUSEADDR
                 listener.setsockopt(socket.SOL_SOCKET, option, 1)
                 try:
-                    listener.bind(('127.0.0.1', args.port))
+                    listener.bind((args.host, args.port))
                 except OSError:
                     parser.exit(1, f'Porta {args.port} occupata o non disponibile. Chiudi l’altra copia oppure usa --port NUMERO.\n')
                 listener.listen(128)
-                app = create_app(data_dir=directory)
+                from scripts.serve import network_hosts
+                lan = args.host == '0.0.0.0'
+                hosts = [*network_hosts(), *args.allowed_host] if lan else args.allowed_host
+                app = create_app(data_dir=directory, lan=lan, allowed_hosts=hosts,
+                                 update_root=os.environ.get('MINIMAX_UPDATE_ROOT'),
+                                 startup_token=os.environ.get('MINIMAX_STARTUP_TOKEN'),
+                                 startup_pending=os.environ.get('MINIMAX_STARTUP_PENDING') == '1',
+                                 update_trial=os.environ.get('MINIMAX_TRIAL') == '1')
+                app.state.access.allowed_hosts = hosts
                 server = GuidedServer(uvicorn.Config(app, workers=1, access_log=False, log_level='warning'))
+                def request_restart():
+                    server.update_restart = True
+                    server.should_exit = True
+                app.state.updates.shutdown = request_restart
+                server.update_restart = False
                 server.local_url = f'http://127.0.0.1:{args.port}/'
                 server.open_browser = not args.no_browser
                 server.run(sockets=[listener])
+                if server.update_restart:
+                    from scripts.update_runtime import UPDATE_EXIT
+                    return UPDATE_EXIT
     except KeyboardInterrupt:
         print('\nServizio arrestato.', flush=True)
     except WorkspaceInUse:
@@ -55,4 +74,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

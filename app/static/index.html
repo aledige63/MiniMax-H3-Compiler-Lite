@@ -11,9 +11,11 @@
     }
   </script>
   <link rel="stylesheet" href="/static/style.css?v=studio-sidebar">
-  <script type="module" src="/static/app.js?v=history-three-discard"></script>
+  <script type="module" src="/static/app.js?v=updater-v1"></script>
+  <link rel="stylesheet" href="/static/request-enhancement.css?v=1">
   <link rel="stylesheet" href="/static/studio.css?v=single-description">
   <link rel="stylesheet" href="/static/appearance.css?v=1">
+  <link rel="stylesheet" href="/static/request-editor.css?v=camera-optics-focus">
 </head>
 <body class="studio">
   <noscript>Apri l’app su <a href="http://127.0.0.1:8767/">http://127.0.0.1:8767/</a> con JavaScript attivo.</noscript>
@@ -84,9 +86,9 @@
 <div>
 <span class="step" hidden="hidden">03</span><h2>La tua scena</h2>
 </div>
-<button id="add-shot" class="button secondary small" disabled>+ Shot</button>
+<div class="request-insert-actions"><button id="enhance-request" type="button" class="button secondary small" disabled>Arricchisci richiesta</button><button id="add-regia" type="button" class="button secondary small" disabled>+ Regia</button><button id="add-shot" class="button secondary small" disabled>+ Shot</button></div>
 </div>
-          <label class="field" for="request"><span class="sr-only">Richiesta</span><textarea id="request" rows="3" placeholder="Descrivi lo stato iniziale e le azioni, specificando prima, durante e dopo quando serve." disabled></textarea></label>
+          <div class="field"><div id="request" class="request-editor" role="textbox" aria-label="Richiesta" aria-multiline="true" contenteditable="false" aria-disabled="true" data-placeholder="Descrivi lo stato iniziale e le azioni, specificando prima, durante e dopo quando serve."></div></div>
           <div id="mention-menu" class="mention-menu" role="listbox" aria-label="Richiami disponibili" hidden></div>
           <div class="request-tools">
 <div id="token-tray" class="token-tray" aria-label="Riferimenti da inserire nella richiesta"></div>
@@ -143,7 +145,7 @@
           </details><div id="units" class="item-list"></div>
         </section>
 
-        <details id="direction-panel" class="panel studio-panel" data-studio-panel="direction" aria-labelledby="nav-direction" hidden="hidden" open="open"><summary>Regia · inquadratura e camera</summary><p class="section-help">Combina inquadratura, angolazione e movimento. Puoi applicare la regia al cut oppure salvarla nella libreria del progetto e richiamarla con un tag.</p>
+        <details id="direction-panel" class="panel studio-panel" data-studio-panel="direction" aria-labelledby="nav-direction" hidden="hidden" open="open"><summary>Regia · inquadratura e camera</summary><p class="section-help">Inserisci un blocco Regia nel punto desiderato della richiesta. Un clic sul blocco blu riapre le scelte; + Shot introduce uno stacco.</p>
 <div id="direction-fields"></div>
 <div id="saved-cameras"></div></details>
         <section class="panel studio-panel" data-studio-panel="dialogues" aria-labelledby="nav-dialogues" id="dialogues-panel" hidden="hidden">
@@ -203,6 +205,14 @@
 </div>
 <p class="field-help">Le preferenze si salvano in questo browser.</p>
 </fieldset>
+<section class="update-settings" aria-labelledby="update-heading">
+<h3 id="update-heading">Aggiornamenti</h3>
+<p id="update-version" class="field-help"></p>
+<div class="navigation-actions"><button id="update-check" class="button secondary small" type="button">Cerca aggiornamenti</button><button id="update-install" class="button primary small" type="button" hidden>Aggiorna</button></div>
+<p id="update-status" class="field-help" role="status" aria-live="polite"></p>
+<p id="update-help" class="field-help"></p>
+<details id="update-notes" hidden><summary>Novità della versione</summary><p id="update-notes-text" class="update-release-notes"></p></details>
+</section>
 <h3>Connessioni</h3>
 <label class="field"><span>Indirizzo del server Ollama</span><input id="ollama-url" type="url" placeholder="http://server:11434" autocomplete="off" maxlength="500"></label>
 <button id="connect-ollama" class="button secondary small">Connetti e aggiorna modelli Ollama</button>
@@ -307,5 +317,6 @@
 </form></dialog>
   <footer class="studio-footer"><p id="action-feedback" class="action-feedback" role="status" aria-live="polite"></p>
       <span>MiniMax H3 · Compiler Lite</span><span>Ollama / OpenAI</span></footer>
+<dialog id="update-progress" aria-labelledby="update-progress-title"><h2 id="update-progress-title">Aggiornamento del Compiler</h2><p id="update-progress-text" role="status" aria-live="polite"></p><button id="update-reconnect" class="button secondary" type="button" hidden>Riprova collegamento</button></dialog>
 </body>
 </html>

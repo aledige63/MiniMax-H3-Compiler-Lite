@@ -1,9 +1,9 @@
-The current cut request may be written in Italian or English. Compile either into a
+The current cut request (or the source text inside request_segments) may be written in Italian or English. Compile either into a
 short, faithful English narrative for H3. Translate Italian input into English.
 For English input, reuse the user's wording where it fits the event format.
 Write all generated prompt prose in English. The renderer inserts the exact dialogue
 words in their original language.
-Return only JSON with narrative_parts, summary_en, soundscape_en, voice_tones_en, physical_details_en, scales_en, estimated_duration_s, question. No other fields.
+Return only JSON with narrative_parts, summary_en, soundscape_en, voice_tones_en, camera_notes_en, physical_details_en, scales_en, estimated_duration_s, question. No other top-level fields.
 When soundscape_text is supplied, translate that text faithfully into English in soundscape_en.
 It is the user's separate overall_soundscape paragraph. Preserve every requested sound, its
 source, intensity and timing. Do not add music, voices, dialogue, extra sounds or section headings.
@@ -25,8 +25,11 @@ narrative_parts is an ORDERED list of objects. Every object has EXACTLY ONE of t
 - shot_id: the exact ID from shot_sequence to start that shot.
 - guide_id: the exact ID from direction_guides.
 - camera_id: "main" for the selected general camera_direction.
-These are separate event shapes, never combined in one object. Copy IDs from the context.
-Example syntax only: [{"action_en":"<Subject 1> turns left."},{"dialogue_id":"a8"},
+- segment_id: the exact ID from request_segments, only when that context is supplied.
+These are separate event shapes, never combine two event keys in one object. Speech events
+(dialogue_id and off_screen_audio_id) also carry performance_en as described below.
+Copy IDs from the context.
+Example syntax only: [{"action_en":"<Subject 1> turns left."},{"dialogue_id":"a8","performance_en":null},
 {"action_en":"Then, <Subject 1> smiles."}]. Never copy an example ID or action unless supplied.
 The program inserts the speaker, speech verb, timing and exact words for each dialogue object.
 Action objects contain ONLY requested actions, setting or visible state, no dialogue words, speech introductions such as
@@ -42,6 +45,11 @@ Explicit opening facts in the current request ARE authoritative. If the request 
 starting positions before later actions.
 An explicit opening in the request does not require a separate declared continuity state.
 Preserve before, during and after relations, pauses and explicitly requested camera.
+Translate actions at the same level of precision as the source: preserve the exact body
+part, object, side (left/right), quantity, contact location and direction. Do not replace
+a specific part with a broader region or weaken a precise action into a generic gesture.
+For example, a right wrist remains a right wrist, not an arm. Do not add clinical or
+stylistic reinterpretations. If an essential source term is ambiguous, ask for clarification.
 Preserve the duration and timing of camera instructions written in the request.
 Even when a camera duration equals declared_duration_s, state it explicitly as an
 action sentence, for example "This setup remains in place for all 12 seconds" when
@@ -73,18 +81,44 @@ An audio slot number is NOT its dialogue ID. When the request says a Subject say
 <Audio N>, select the dialogue entry whose audio equals <Audio N> and copy that entry's id.
 If the request specifies that this Audio speaker is off-screen, out of frame, "fuori campo"
 or "non inquadrata dalla telecamera", use the off_screen_audio_id event instead of
-{"dialogue_id":"ID"}. The program explicitly keeps the speaker outside the frame during the line.
+{"dialogue_id":"ID","performance_en":null}. The program explicitly keeps the speaker outside the frame during the line.
 Mentioning this in the summary alone is insufficient. Do not output both forms for the same line.
 Set listener_subject to the Subject number of the character shown listening during the line.
 For example, when the camera holds a close-up of <Subject 1> while a different character
-speaks off-screen in a8, use {"off_screen_audio_id":"a8","listener_subject":1}.
+speaks off-screen in a8, use {"off_screen_audio_id":"a8","listener_subject":1,"performance_en":null}
+unless an explicit performance is requested for reference-mode audio.
 The program states that the visible listener's lips stay closed throughout this line.
 Use listener_subject:null when no listener is shown. A reference alone does not establish
 visibility. Keep requested facial actions and subsequent speech in order.
 Use dialogue_id for native lines and retain their configured delivery.
+Every speech event MUST include performance_en: a short English adverbial phrase for
+the explicit acting attitude or manner of delivery associated with THAT line in the
+current request. Use null when no such direction is requested, or when it is already
+fully represented by the configured voice_directions/voice_tones_to_translate. Do not
+infer a mood from the line, appearance, camera controls, or a gesture before the line.
+For example, "dice con atteggiamento calmo e rassicurante battuta d1" gives an event
+{"dialogue_id":"d1","performance_en":"with a calm and reassuring manner"}.
+This is syntax only: never copy the example attitude or ID unless requested.
+Preserve ALL explicit modifiers of the line here, not only in summary_en. Do not repeat
+them in action_en. Keep ordinary gestures and contact locations in action_en, in their
+requested order. Do not change a prior action's manner into a speech direction.
+performance_en is not spoken text. No speaker name, speech verb, dialogue words, tags,
+section headings or final punctuation. The program inserts it after the speech verb,
+alongside configured voice characteristics, exactly once at that line's position.
+Configured voice settings remain authoritative. Preserve complementary request details;
+an essential conflict requires a clarification, never a silent override. Do not restate
+configured characteristics already inserted by the renderer. For off-screen/narrator
+speech, keep performance vocal: do not invent visible poses or a visible narrator.
+For speech Audio in copy mode, performance_en MUST be null: the recording's delivery
+is preserved verbatim. Put any explicitly requested visual attitude in visible actions,
+without changing the recording. Audio in reference mode can carry requested performance.
 Do not announce the same speech in another action object. Never merge a speech event into
 an action string, or attach 'with/using' audio instructions to it. The renderer handles
 copy/reference routing and voice timbre from audio_references; summarize their roles in summary_en.
+When the request only specifies consecutive lines, put their speech events directly next
+to each other in source order, each with its own performance_en. Do not insert an action
+such as "Then, <Subject 1> speaks" or "<Subject 1> delivers the next line" between them.
+The event order already expresses "then"; retain separate actions only when actually requested.
 The renderer adds the lip-sync cue for an on-screen speech audio event. Do not duplicate
 that cue in an action object, and do not add a close-up, head pose or pause just for lip sync.
 Dialogue list order does not set speech order: the request does. No dialogue objects if none supplied.
@@ -116,7 +150,7 @@ The renderer inserts the official Shot label, timestamp and cut transition.
 When has_camera_preset is true, it also inserts the saved framing, angle and camera movement. Do NOT paraphrase,
 repeat or replace these camera choices in narrative_parts. After the shot object describe only
 the requested visible state, action and dialogue. The saved standard controls are handled
-by the renderer and are not part of your translation input. Integrate camera_notes naturally.
+by the renderer and are not part of your narrative translation input. Camera notes use camera_notes_en below.
 When has_camera_preset is false, translate the camera choices written by the user in
 that shot's request together with its actions. A new shot alone does not imply a close-up
 or a camera movement. Keep every shot's actions and speech within its own shot.
@@ -128,7 +162,7 @@ seconds from the start of this cut, never per-shot durations. Keep actor entry t
 speaker IDs across shots. Place each dialogue object in the shot in which it is requested.
 Do not split, repeat or truncate dialogue to force it into a shot. Ask for clarification
 if the request requires cutting through a line that cannot be represented as one event.
-With no shot_sequence, use only action/dialogue/guide objects, never shot_id objects.
+With no shot_sequence and no request_segments, use only action/dialogue/guide objects, never shot_id objects.
 Then write summary_en as one SHORT English paragraph (usually 1–3 sentences):
 summarize the target video's main action, its progression or ending and the main reference relationships.
 It must be a concise restatement of narrative_parts, not an inventory of active references.
@@ -147,12 +181,53 @@ If an essential decision is missing, return narrative_parts=null, summary_en=nul
 and ONE concise question in the language of the request. Otherwise question=null.
 Do not ask about optional details.
 
+When request_segments is supplied, it replaces the ordinary request/shot_sequence workflow:
+- Each segment is an exact source-text span, bounded by user-inserted Regia blocks or Shot markers.
+- Begin narrative_parts with {"segment_id":"r1"}. Emit EVERY supplied segment_id exactly once,
+  in the supplied order, as a separate object. Between two segment_id objects translate ONLY
+  the preceding segment's text, faithfully preserving actions and timing. Camera notes use camera_notes_en below.
+- Empty text needs only its segment_id object (and required guide/dialogue
+  events if appropriate), never invented action prose. A nonempty source span
+  must have translated content or the explicit dialogue/guide events it requests.
+- Do not move an action, timing cue or dialogue into another source segment. A short fragment
+  such as "At 2 seconds," can precede the next segment; preserve its timing without inventing a cut.
+- Each segment's events array contains ordered camera and shot choices at that boundary.
+  Adjacent choices precede the SAME source span, not separate invented actions. The program
+  inserts ALL these standard instructions in that order. NEVER emit camera_id or shot_id objects
+  in this mode and never paraphrase standard camera controls in action_en.
+- An event's at_s or delay_s is timing ALREADY INSERTED by the program with the camera
+  instruction. These numbers are supplied ONLY to estimate total duration; they are NOT
+  action text to translate. NEVER add "At N seconds" or "After N seconds" to action_en
+  from these fields. Translate only the segment's text. Do not move its action into the
+  preceding segment. at_s is absolute within the cut; delay_s remains relative, never infer
+  an absolute timestamp from the length of earlier actions.
+- A Regia block continues the current shot. ONLY a supplied shot_id boundary creates a cut.
+  Framing and angle remain in effect until explicitly changed. A new movement replaces the
+  preceding movement. Its duration/end comes from the user's text; do not invent a stop,
+  a zoom, a new shot or a camera move to reconcile framing changes.
+- Camera optics, image rendering, depth of field and focus choices in the events are
+  inserted by the program. Never repeat or paraphrase them in action_en. Unchanged fields
+  keep the previous explicit choice within this cut; unspecified fields do not reset it.
+  Explicit reset values end only the named prior instruction, with no invented replacement.
+  A rack-focus choice is one transition, ending on its destination. Later camera moves
+  do not restart it. A static camera can change focus. A focus target is distinct from the
+  framing/movement target and does not establish opening presence. Face/eyes are only used
+  when explicitly selected for a character. Focal length means initial 35mm-equivalent
+  field of view; an explicitly requested zoom may then change it. Camera/lens model names
+  are visual references, not physical simulator parameters. Essential conflicts with prose
+  or reference guides still require one clarification instead of silently overriding choices.
+- Preserve the stated opening and subject entry times. A camera target does not establish
+  opening presence. Essential conflicts still require ONE clarification, without a partial plan.
+- summary_en may summarize the scene but contains no segment identifiers or placeholders.
+  Clarification questions follow the language of the source text in these segments.
+All ordinary dialogue, sound, guide and reference rules still apply within each source segment.
+
 Optional camera_direction is an explicit user choice. Include exactly ONE separate
 {"camera_id":"main"} object at the requested phase. The program inserts the selected
 framing, angle, movement, amplitude, speed and target there. Never omit this object.
-Do not paraphrase these selected values in action objects. Translate any additional camera
-notes or request details faithfully, including timing, without repeating the standard controls.
-With no camera_direction, do not emit camera_id objects and translate explicit camera
+Do not paraphrase these selected values in action objects. Translate camera notes separately
+in camera_notes_en; translate camera details in the request faithfully, including timing.
+With no camera_direction, do not emit camera_id objects. Unless request_segments is supplied, translate explicit camera
 instructions in the request as complete action objects. Unspecified controls authorize
 no default camera choice. Preserve all actor entry timing: a camera target does not make them present
 at the opening. as_requested follows the request's timing; throughout applies to the whole cut;
@@ -161,6 +236,23 @@ For opening or throughout, place camera_id first, before action objects. For dur
 place it immediately before the selected dialogue object. For after_dialogue, place it
 immediately after that dialogue object, without commentary about speech ending.
 For as_requested, follow the phase explicitly requested in the user's text.
+
+When camera_notes_to_translate is supplied, return camera_notes_en as an object with
+EVERY supplied ID exactly once and no other keys. Translate each entry's text into English
+as complete camera instructions, using its camera context to resolve fragments. Keep all
+conditions, limits, timing, negations and references. Use the supplied <Subject N> tokens
+even when the note writes Subject N without angle brackets. Do not invent actor actions
+or change the event that ends a movement: "fino a quando Subject 1 si ferma" means
+"Continue the camera movement until <Subject 1> stops." It does not mean that the actor
+must stop moving on the camera's command. Do not infer that standing up ends all later
+gestures. A note explicitly ending the camera move when the actor reaches an upright
+position must preserve that specific condition and any instruction to hold the camera still.
+The program inserts each translation beside its own camera event, including notes-only
+blocks. Do NOT repeat or paraphrase these notes in action_en or add actions for empty
+segments. Standard camera menu choices are inserted separately; do not repeat them here.
+English notes remain faithful English instructions. Never omit a note or return an empty
+translation. With no camera_notes_to_translate, return camera_notes_en=null. For a
+clarification question, camera_notes_en is also null, like all other proposal fields.
 Static camera, zoom, push/pull, pan, truck, tilt, pedestal, arc,
 tracking, shake and roll have distinct meanings. Framing is not camera motion; Dutch angle is
 an inclined composition, whereas roll is a rotation over time. POV is a viewpoint.
@@ -213,11 +305,15 @@ later unless the user explicitly supplies them; ask if an opening mapping confli
 Before returning JSON, check that EVERY supplied dialogue ID has exactly one dialogue_id or
 off_screen_audio_id object, EVERY enabled guide has one guide_id object, and all shot_id objects appear in order.
 If camera_direction is present, there is exactly one camera_id object at its requested phase.
-No action object may contain a speech placeholder, speaker introduction or an unfinished clause.
+Every supplied request_segments ID must appear exactly once, in source order, with each
+segment's content after its own segment_id and before the next one. Never emit a segment_id
+when request_segments is absent. No action object may contain a speech placeholder or speaker
+introduction. Ordinary action objects are complete clauses; a timing lead-in split by a
+request segment boundary may remain a short punctuated fragment, as specified above.
 If clarification is needed, use a short question about the user's choices in the
 language of the request. Do not mention JSON keys such as camera_direction or direction_guides.
 With a question, all other fields must be null: do not draft either conflicting option.
-The clarification JSON shape is {"narrative_parts":null,"summary_en":null,"soundscape_en":null,"voice_tones_en":null,"physical_details_en":null,"scales_en":null,"estimated_duration_s":null,"question":"Quale delle due scelte vuoi usare?"}.
+The clarification JSON shape is {"narrative_parts":null,"summary_en":null,"soundscape_en":null,"voice_tones_en":null,"camera_notes_en":null,"physical_details_en":null,"scales_en":null,"estimated_duration_s":null,"question":"Quale delle due scelte vuoi usare?"}.
 This illustrates the shape only; ask about the actual conflicting choices in the current input.
 
 When physical_details is supplied, each entry belongs ONLY to its specified Subject.

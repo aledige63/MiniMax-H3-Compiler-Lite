@@ -3,6 +3,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {mergeSceneReferences, applyLibraryReference, sameReferenceValue} from '../app/static/scene-reference-sync.js';
+import {planLibrarySlots} from '../app/static/library-slots.js';
 
 const base=()=>({request:'Original request',pictures:[{id:'p',slot:1,role:'identity',description_en:'Old image',confirmed:true,linked_to_h3:true}],
   active_units:[{subject:4,name:'Test',description_en:'Old definition',definition_mode:'manual',confirmed:true,sources:[{picture_id:'p',attribute:'identity'}]}]});
@@ -56,7 +57,7 @@ function libraryFixture(accepted=false){
     currentContext:()=>({scene:{finalized:false}}),unitPictureIds:()=>[],
     renderLibraryRows:(data,state,ui)=>{if(accepted)ui.choose('unit',data.units[0]);return [];},
     dialog:async()=>{context.opened=true;return accepted;},normalizeDraft:structuredClone,
-    applyLibraryReference,sameReferenceValue,renderDraft(){},renderResults(){},feedback(){},
+    applyLibraryReference,sameReferenceValue,planLibrarySlots,renderDraft(){},renderResults(){},feedback(){},
     mutation:async(method,url,command,apply)=>{const view=structuredClone(context.workspace);view.revision=2;view.draft_input.active_units[0].description_en='Updated definition';apply(view);}
   };
   vm.createContext(context);vm.runInContext(library,context);return context;

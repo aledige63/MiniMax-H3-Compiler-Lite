@@ -10,7 +10,7 @@ export function sectionCounts(draft, view) {
   return {images:draft?.pictures?.length || 0, subjects:draft?.active_units?.length || 0,
     dialogues:draft?.dialogues?.length || 0, audio:draft?.audio_references?.length || 0,
     video:draft?.videos?.length || 0, versions:view?.versions?.length || 0,
-    direction:camera && ['framing','angle','movement','notes','subject'].some(key => camera[key]) ? 1 : 0,
+    direction:(draft?.camera_blocks?.length || 0) + (camera && ['framing','angle','movement','notes','subject'].some(key => camera[key]) ? 1 : 0),
     continuity:draft?.continuity?.mode && draft.continuity.mode !== 'none' ? 1 : 0, settings:0};
 }
 

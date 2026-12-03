@@ -147,6 +147,11 @@ def completion_issues(data):
 
 
 FIELD_LABELS = {
+    'optics': 'Ottica e resa', 'focus': 'Fuoco', 'lens': 'Ottica', 'character': 'Carattere ottico',
+    'look': 'Resa dell’immagine', 'focal_mm': 'Focale iniziale · equivalente 35 mm',
+    'aperture': 'Diaframma · facoltativo', 'camera_model': 'Camera / obiettivo di riferimento · facoltativo',
+    'depth': 'Profondità di campo', 'target': 'Soggetto a fuoco',
+    'from_target': 'Dettaglio di partenza', 'to_target': 'Dettaglio di arrivo',
     'excluded': 'Escludi da questo cut',
     'analysis': 'Impostazioni dell’analisi immagine', 'category': 'Categoria di analisi',
     'level': 'Livello di descrizione', 'attribute': 'Attributo o dettaglio da analizzare', 'view': 'Vista dell’immagine',

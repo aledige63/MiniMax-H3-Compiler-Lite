@@ -8,7 +8,7 @@ from uuid import uuid4
 from pydantic import ValidationError
 
 from app.analysis import (ANALYSIS_VERSION, CHARACTER_SHEET_ROLES, CHARACTER_SHEET_VERSION,
-                          OBJECT_SHEET_ROLES, OBJECT_SHEET_VERSION, SHEET_ANALYSIS_TASKS,
+                          OBJECT_SHEET_ROLES, OBJECT_SHEET_VERSION, OUTFIT_SHEET_CATEGORIES, OUTFIT_SHEET_VERSION, SHEET_ANALYSIS_TASKS,
                           IMAGE_ANALYSIS_TASKS, ROLE_INSTRUCTIONS, TRANSLATION_VERSION, infer, installed_model)
 from app.contracts import AssistanceResult
 from app.domain import ImageAnalysisSettings, Metrics
@@ -27,7 +27,7 @@ PICTURE_HISTORY_LIMIT = 3
 def prune_picture_history(db, cut_id=None):
     """Keep three image/translation receipts per cut and Picture, plus live work."""
     groups = {}
-    rows = db.execute("SELECT id,cut_id,data FROM assistance_jobs WHERE kind IN ('image_analyze','image_character_sheet','image_object_sheet','description_translate')"
+    rows = db.execute("SELECT id,cut_id,data FROM assistance_jobs WHERE kind IN ('image_analyze','image_character_sheet','image_object_sheet','image_outfit_sheet','description_translate')"
                       + (' AND cut_id=?' if cut_id is not None else '') + ' ORDER BY rowid',
                       (str(cut_id),) if cut_id is not None else ())
     for row in rows:
@@ -70,7 +70,8 @@ def target_context(state, kind, target_id):
 
 def public_job(job, state):
     value = {k: v for k, v in job.items() if k not in {'work', 'base', 'cache_key', 'force'}}
-    value['stale'] = job['kind'] != 'vision_trial' and target_context(state, job['kind'], job['target_id']) != job['base']
+    value['stale'] = (state['revision'] != job['input_revision'] if job['kind']=='request_enhance'
+                      else job['kind'] != 'vision_trial' and target_context(state, job['kind'], job['target_id']) != job['base'])
     if job['kind'] in IMAGE_ANALYSIS_TASKS:
         value['analysis'] = job['work'].get('analysis')
     return value
@@ -172,11 +173,16 @@ class Assistance:
                         raise StoreError('invalid_input', 'Per la scheda oggetto scegli Oggetto o Aspetto e la categoria Oggetto / oggetto impugnato.', 422)
                     if not media:
                         raise StoreError('invalid_input', 'Carica la scheda oggetto come file della Picture.', 422)
+                if kind == 'image_outfit_sheet':
+                    if analysis['category'] not in OUTFIT_SHEET_CATEGORIES.get(role,set()):
+                        raise StoreError('invalid_input', 'Per Abbigliamento · più viste scegli Abito o Scarpe con la categoria corrispondente, oppure Aspetto con categoria Abbigliamento, Calzature o Accessorio.', 422)
+                    if not media:
+                        raise StoreError('invalid_input', 'Carica la scheda abbigliamento come file originale della Picture.', 422)
                 if not media: raise StoreError('invalid_input', 'Carica un’immagine da analizzare o un proxy esplicito.', 422)
                 path, _ = self.media_store.file(media['id'])
                 if hashlib.sha256(path.read_bytes()).hexdigest() != media['sha256']: raise StoreError('media_unavailable', 'Immagine gestita non integra.', 409)
                 work.update(media_id=media['id'], sha256=media['sha256'], role=role, analysis=analysis)
-                version = OBJECT_SHEET_VERSION if kind == 'image_object_sheet' else CHARACTER_SHEET_VERSION if kind == 'image_character_sheet' else ANALYSIS_VERSION
+                version = OUTFIT_SHEET_VERSION if kind == 'image_outfit_sheet' else OBJECT_SHEET_VERSION if kind == 'image_object_sheet' else CHARACTER_SHEET_VERSION if kind == 'image_character_sheet' else ANALYSIS_VERSION
                 key = digest({'task': kind, 'sha256': media['sha256'], 'role': role, 'analysis': analysis, 'digest': model_digest, 'version': version})
             elif kind == 'description_translate':
                 text = base['picture'].get('description_en', '')

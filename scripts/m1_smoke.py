@@ -32,6 +32,8 @@ def checked(response, status=200):
 
 
 def command(cut, **fields):
+    if fields.get('kind') in {'picture', 'unit'} and 'reference_id' not in fields:
+        fields.setdefault('name', f"Fixture {fields['kind']} {uuid4()}")
     return {"command_id": str(uuid4()), "expected_revision": cut["revision"], **fields}
 
 

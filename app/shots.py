@@ -8,6 +8,7 @@ from pydantic import Field, ValidationError, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.direction import CameraDirection, DirectionDTO
+from app.camera_optics import focus_targets, optics_instruction, focus_instruction
 from app.store import StoreError
 
 TAG = re.compile(r"(?<![\w#])#([a-zA-Z][a-zA-Z0-9_]*)\b")
@@ -38,6 +39,8 @@ class CameraPreset(DirectionDTO):
             raise PydanticCustomError("shot_error", "Assegna un nome e almeno una scelta di regia all’inquadratura.")
         if self.camera.subject or self.camera.dialogue_id or self.camera.placement != "as_requested":
             raise PydanticCustomError("shot_error", "Il Subject e il momento della ripresa si indicano nella richiesta del cut.")
+        if focus_targets(self.camera):
+            raise PydanticCustomError('shot_error', 'I bersagli del fuoco si scelgono nel blocco del cut, non nel preset condiviso.')
         if any(char in self.name + self.camera.notes for char in "<>{}") or re.search(r"\[Shot|\b\w+_\w+\s*:", self.camera.notes):
             raise PydanticCustomError("shot_error", "Nome e note dell’inquadratura devono essere testo semplice, senza tag o sezioni.")
         return self
@@ -126,6 +129,8 @@ def shot_instruction(cue, index):
     if camera.get("movement"):
         motion = " ".join(camera[key] for key in ["movement", "amplitude", "speed"] if key in camera)
         instructions.append(f"The camera {motion}.")
+    if cue['preset']:
+        instructions.extend(filter(None, [optics_instruction(cue['preset'].camera.optics), focus_instruction(cue['preset'].camera.focus)]))
     return " ".join(instructions) + " "
 
 

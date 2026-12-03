@@ -103,9 +103,32 @@ OBJECT_SHEET_INSTRUCTION = (
 )
 
 
-def analysis_instruction(settings, fallback, *, sheet=False, object_sheet=False):
+OUTFIT_SHEET_INSTRUCTION = (
+    'Write ONE unified appearance description of ONE garment, accessory or footwear product. '
+    'The repeated depictions are complementary evidence about the SAME item, not separate garments or outfits. '
+    'A genuine pair of shoes remains one footwear reference; do not multiply products because of repeated depictions. '
+    'Read ALL visible regions of the entire image, including small details, lower rows and close-ups. '
+    'There is no fixed panel count, panel size, reading order or mandatory template. '
+    'Combine supported details of garment type, cut, silhouette, fit, coverage, colour, material appearance, '
+    'texture, seams, elastic bands, straps, closures, trim, logos and distinctive construction once each. '
+    'For footwear include visible shape, toe, heel, sole and fastenings. For accessories describe the item only. '
+    'Inspect waistbands, edges and closures for small distinctive bows, ties, embroidery and trim, even at compact detail. '
+    'For underwear, distinguish the visible front/rear coverage: a narrow thong rear is not a cheeky or full brief cut. '
+    'Do not claim seamless construction or absence of embellishments merely because details are small or dark. '
+    'Preserve front/back construction differences and place details on the correct physical part: '
+    'a bow on the front waistband is not duplicated on the rear; a garment front panel is a physical part, not page layout. '
+    'Every sentence must describe the item directly, independently of how the image presents it. '
+    'Exclude wearer identity, face, body, anatomy, pose, studio background and scene actions. '
+    'A mannequin or model is only a support: do not create or describe a person from it. '
+    'Do not infer exact fibre composition, hidden surfaces, brand, size or dimensions. '
+    'Omit panels, views, layout, captions, borders and phrases such as "the sheet shows" or "shown from three angles". '
+    'Template labels are not printed garment artwork. Keep clearly readable text and artwork actually on the item. '
+)
+
+
+def analysis_instruction(settings, fallback, *, sheet=False, object_sheet=False, outfit_sheet=False):
     category, level = settings['category'], settings['level']
-    prefix = OBJECT_SHEET_INSTRUCTION if object_sheet else SHEET_INSTRUCTION if sheet else ''
+    prefix = OUTFIT_SHEET_INSTRUCTION if outfit_sheet else OBJECT_SHEET_INSTRUCTION if object_sheet else SHEET_INSTRUCTION if sheet else ''
     instruction = prefix + COMMON + PROFILES.get(category, fallback) + ' '
     if category == 'clothing':
         if level == 'compact':
@@ -133,6 +156,8 @@ def analysis_instruction(settings, fallback, *, sheet=False, object_sheet=False)
             'If the selected view conflicts with the image, report the uncertainty rather than silently relabelling it. ')
     if sheet:
         instruction += 'Consolidate all requested evidence into one coherent portrait of the person, never an account of the source image. '
+    if outfit_sheet:
+        instruction += 'Consolidate all requested evidence into one coherent description of the clothing, footwear or accessory item, never an account of the source image. '
     if object_sheet:
         instruction += 'Consolidate all requested evidence into one coherent description of the object, never an account of the source image. '
     return instruction + 'Return JSON with exactly one field: description. Use one plain paragraph without headings, tags or line breaks.'

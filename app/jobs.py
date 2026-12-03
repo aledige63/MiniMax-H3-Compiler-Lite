@@ -7,11 +7,12 @@ from app.domain import CompileResult
 
 
 class JobWorker:
-    def __init__(self, repository, client, *, clock=time.perf_counter, assistance=None, connections=None):
+    def __init__(self, repository, client, *, clock=time.perf_counter, assistance=None, connections=None, enhancement=None):
         self.repository, self.client = repository, client
         self.clock = clock
         self.assistance = assistance
         self.connections = connections
+        self.enhancement = enhancement
         self.pending = queue.Queue()
         self.thread = threading.Thread(target=self._run, name="h3-inference", daemon=True)
         self.thread.start()
@@ -25,6 +26,9 @@ class JobWorker:
     def submit_trial(self, job_id):
         self.pending.put(('trial', str(job_id), self.clock()))
 
+    def submit_enhancement(self, job_id):
+        self.pending.put(('enhancement', str(job_id), self.clock()))
+
     def _run(self):
         while (pending := self.pending.get()) is not None:
             kind, job_id, submitted_at = pending
@@ -32,6 +36,9 @@ class JobWorker:
             try:
                 if kind == 'trial':
                     self.connections.run_trial(job_id, queue_s)
+                    continue
+                if kind == 'enhancement':
+                    self.enhancement.run(job_id, queue_s)
                     continue
                 if kind == 'assistance':
                     self.assistance.run(job_id, queue_s)
