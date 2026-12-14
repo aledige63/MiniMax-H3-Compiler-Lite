@@ -60,3 +60,46 @@ test('la risposta API conserva codice e lista dei controlli specifici',async()=>
     return true;
   });
 });
+
+test('il pannello segnala i rifiuti prima dell’inferenza e conserva il prompt precedente',()=>{
+  const view=resultFixture({compileFailure:{message:'Conferma la guida.'}});
+  view.render();
+  assert.equal(view.nodes['proposal-panel'].classes.has('failed'),true);
+  assert.equal(view.nodes['proposal-failure'].hidden,false);
+  assert.match(view.nodes['proposal-failure-title'].textContent,/Nessun nuovo prompt/);
+  assert.match(view.nodes['proposal-failure-body'].textContent,/versione precedente/);
+  assert.equal(view.nodes['proposal-text'].textContent,'Previous prompt');
+  assert.equal(view.nodes['proposal-badge'].textContent,'Versione precedente');
+});
+
+test('il fallimento rimane evidente dopo modifiche alla bozza e sparisce con una nuova proposta riuscita',()=>{
+  const workspace={latest_job:{stale:true,status:'failed',result:{status:'error'}}};
+  const view=resultFixture({workspace});view.render();
+  assert.equal(view.nodes['proposal-panel'].classes.has('failed'),true);
+  assert.equal(view.nodes['proposal-failure'].hidden,false);
+  workspace.latest_job={status:'succeeded',result:{status:'proposal'}};view.render();
+  assert.equal(view.nodes['proposal-panel'].classes.has('failed'),false);
+  assert.equal(view.nodes['proposal-failure'].hidden,true);
+});
+
+test('i controlli mancanti sono evidenti anche senza una proposta precedente',()=>{
+  const view=resultFixture({workspace:{catalogue_issues:['Conferma Picture 3.']},displayedProposal:()=>null});view.render();
+  assert.equal(view.nodes['proposal-failure'].hidden,false);
+  assert.match(view.nodes['proposal-failure-body'].textContent,/non è riuscita o non è partita/);
+  assert.equal(view.nodes['proposal-text'].hidden,true);
+});
+
+function resultFixture(extra={}) {
+  const nodes={};
+  const $=id=>nodes[id]??=(function(){
+    const classes=new Set();
+    return {classes,classList:{toggle:(name,on)=>on?classes.add(name):classes.delete(name)}};
+  })();
+  const noop=()=>{};
+  const context={workspace:{},compileFailure:null,draft:{},$: $,displayedProposal:()=>({text:'Previous prompt'}),
+    showIssues:noop,renderManualMeta:noop,renderNotice:noop,updateButtons:noop,updateConfirmationButtons:noop,
+    refreshAssistancePanels:noop,renderContinuityPreview:noop,renderResultVideo:noop,studioLayout:{update:noop},t,tr,...extra};
+  const code=source.slice(source.indexOf('function renderResults()'),source.indexOf('function renderManualMeta()'));
+  vm.runInNewContext(code+';globalThis.render=renderResults;',context);
+  return {nodes,render:()=>context.render()};
+}

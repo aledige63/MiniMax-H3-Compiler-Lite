@@ -60,6 +60,7 @@ class M5DomainTests(unittest.TestCase):
         raw=catalogue_input();raw['pictures'].append(picture(mappings=[dict(figure='',subject=None)]));raw['pictures'][-1].update(confirmed=False,linked_to_h3=False)
         raw['pictures'][-1]['guidance']['enabled']=False
         raw['videos']=[video(mappings=[])];raw['videos'][0]['guidance']['enabled']=False
+        raw['videos'][0]['cut_usage']='exclude'
         data=CompileInput.model_validate(raw)
         self.assertNotIn('direction_guides',model_context(data));self.assertNotIn('<Video',render(data,plan(),'unused').prompt)
         self.assertNotIn('<Picture 3>',render(data,plan(),'unused').prompt)
@@ -103,7 +104,7 @@ class M5DomainTests(unittest.TestCase):
         raw=catalogue_input();raw['videos']=[video(role='camera_and_subject_motion',mappings=[dict(figure='the mannequin',role='motion',subject=1)])]
         data=CompileInput.model_validate(raw);self.assertEqual(len(data.active_videos),1)
         prompt=render(data,plan('{{guide:video_1}} <Subject 1> waits.'),'combined').prompt
-        self.assertIn('camera movement and mapped Subject motion',prompt);self.assertIn('no appearance, background or audio transfer',prompt)
+        self.assertIn('camera movement and mapped Subject motion',prompt);self.assertIn('no appearance, background, floor grid or audio transfer',prompt)
         raw['videos'][0]['guidance']['mappings']=[]
         with self.assertRaises(ValidationError):CompileInput.model_validate(raw)
         raw['videos'][0]['guidance']['mappings']=[dict(figure='the mannequin',role='figure',subject=1)]

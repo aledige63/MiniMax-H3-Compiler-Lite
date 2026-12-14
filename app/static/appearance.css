@@ -169,6 +169,9 @@
   border-color: var(--error-rule);
   color: var(--error-ink);
 }
+[data-theme="dark"] { --failure-panel: #422129; }
+[data-theme="dark"] .studio .output-column > .output-panel.failed { background:var(--failure-panel); }
+[data-theme="dark"] .notice.error { background:#422129; border-color:#ec8790; }
 [data-theme="dark"] :is(.action-feedback, .empty-proposal > span) { color: var(--success-ink); }
 [data-theme="dark"] :is(.action-feedback.error, .field-help.error) { color: var(--error-ink); }
 [data-theme="dark"] dialog::backdrop { background: #050b12b8; }

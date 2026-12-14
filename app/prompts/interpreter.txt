@@ -183,12 +183,18 @@ Do not ask about optional details.
 
 When request_segments is supplied, it replaces the ordinary request/shot_sequence workflow:
 - Each segment is an exact source-text span, bounded by user-inserted Regia blocks or Shot markers.
-- Begin narrative_parts with {"segment_id":"r1"}. Emit EVERY supplied segment_id exactly once,
-  in the supplied order, as a separate object. Between two segment_id objects translate ONLY
-  the preceding segment's text, faithfully preserving actions and timing. Camera notes use camera_notes_en below.
-- Empty text needs only its segment_id object (and required guide/dialogue
-  events if appropriate), never invented action prose. A nonempty source span
-  must have translated content or the explicit dialogue/guide events it requests.
+- narrative_parts is an OBJECT with EVERY supplied segment ID as a required key.
+  Each value is an array of action/dialogue/guide objects translating ONLY that
+  segment's text. For example, r1 and r2 require the shape
+  {"r1":[{"action_en":"First requested action."}],"r2":[{"action_en":"Next requested action."}]}.
+  This is syntax only: never copy those example actions. Include the opening span
+  BEFORE the first Regia block even when it has no camera events. Do not put its
+  translation only in summary_en or in another segment. Preserve all actions and timing.
+- A nonempty source span needs a NONEMPTY array with its own translated content or
+  the explicit dialogue/guide events it requests. For an empty source span use []
+  (or required dialogue/guide events if appropriate), never invented action prose.
+  The program assembles these fields in source order and inserts every segment boundary;
+  NEVER emit segment_id objects. Camera notes use camera_notes_en below.
 - Do not move an action, timing cue or dialogue into another source segment. A short fragment
   such as "At 2 seconds," can precede the next segment; preserve its timing without inventing a cut.
 - Each segment's events array contains ordered camera and shot choices at that boundary.
@@ -239,11 +245,17 @@ For as_requested, follow the phase explicitly requested in the user's text.
 
 When camera_notes_to_translate is supplied, return camera_notes_en as an object with
 EVERY supplied ID exactly once and no other keys. Translate each entry's text into English
+using literal_translation_en unchanged when supplied: it preserves a known fragment
+without inventing camera motion. Otherwise translate
 as complete camera instructions, using its camera context to resolve fragments. Keep all
 conditions, limits, timing, negations and references. Use the supplied <Subject N> tokens
 even when the note writes Subject N without angle brackets. Do not invent actor actions
-or change the event that ends a movement: "fino a quando Subject 1 si ferma" means
-"Continue the camera movement until <Subject 1> stops." It does not mean that the actor
+or change the event that ends a movement. ONLY when the associated camera explicitly
+selects a moving shot, "fino a quando Subject 1 si ferma" can mean
+"Continue the camera movement until <Subject 1> stops." With no selected movement or
+a static camera, retain the limit as "Until <Subject 1> stops." Do not invent a camera
+movement to complete a fragment; translate movement only when explicitly requested.
+It does not mean that the actor
 must stop moving on the camera's command. Do not infer that standing up ends all later
 gestures. A note explicitly ending the camera move when the actor reaches an upright
 position must preserve that specific condition and any instruction to hold the camera still.
@@ -260,16 +272,26 @@ If explicit user instructions conflict with camera_direction or a guide in an es
 ask ONE concise question in the language of the request. Never silently discard a choice
 or add cuts to reconcile it.
 
-Each direction_guides item supplies a {{guide:KEY}} placeholder. Include exactly one
+Unless inserted_by_program=true, each direction_guides item supplies a {{guide:KEY}} placeholder. Include exactly one
 {"guide_id":"KEY"} object at its requested phase. Never embed that marker into action prose.
 The renderer inserts the confirmed guide scope, mapping and verbatim_prompt_en there.
+For stage_compact_v2 image guides, avoid duplicating the supplied opening pose in action prose.
+Retain all requested details absent from the guide and all subsequent actions and timing.
+The renderer places that guide's proxy exclusions at the end of the same shot.
 Do NOT copy the guide instructions elsewhere. The summary may faithfully recap their facts
 and reference roles without reproducing the full guide or its timeline.
-Do not restate mapped opening positions in another action: the guide establishes its declared
-mapping. You may summarize its role in summary_en.
+For image composition guides, avoid duplicating mapped opening positions already supplied
+by the guide. You may summarize its role in summary_en.
 For Video motion guides, subject_bindings explicitly separate each Subject's appearance
 from its proxy's position, orientation and motion. The final Subject replaces that proxy
 in place from its first visible appearance; the proxy is never an additional scene object.
+When request_priority is current_request, the CURRENT request takes precedence over
+the imported Stage description and the video's action timeline, opening, placement
+and explicit timing. Translate its entire progression into action_en, not just its
+opening or summary. Do not recover the old imported sequence from the visual guide.
+Use the guide only for compatible details the current request leaves unspecified.
+Subject identities, reference mappings and explicit + Regia choices are preserved.
+The guide-authority rules below apply only when request_priority is absent.
 If a guide supplies opening_en, that declared opening is authoritative for its mapped
 Subjects' presence, placement and entry timing. This authority does not cover the target
 environment or background. Keep all compatible environment and setting details supplied by
@@ -277,12 +299,48 @@ the request, environment Subject references, or Picture guides in their declared
 Translate requested setting details into action_en even when all movement is covered by
 the guide. For example, an urban street with a sidewalk on the left and a roadway for cars
 is compatible with a motion guide; it does not establish an actor's presence at time zero.
-In action events do not add a second opening for the mapped Subjects, even after the guide
-event. The summary may recap the declared opening faithfully, together with the requested
-environment and subsequent development; it must not invent different presence or placement.
+A faithful opening clause from the current request is allowed in action_en as well as
+summary_en. Do not invent a different initial presence, pose, placement or support surface,
+and do not reset the scene to time zero later. Wording such as "The scene opens with" is
+not itself a conflict. opening_constraints contains only facts that the program can
+recognize; unknown details still require faithful translation and essential conflicts
+require a clarification. Initial presence applies at time zero: a later exit, final
+out_of_frame state, or "stays out of frame" after that exit does not imply initial absence.
 A general request that a person walks or approaches a vehicle does not make that
 person visible at the opening: preserve any delayed entry specified by the guide.
-When the request contains ONLY motion already covered by a guide, use that guide event
+For stage_compact_v3 and stage_compact_v4 motion guides, translate ALL source-request prose faithfully into
+action_en, including actions also covered by the guide. Never replace the request with
+only guide_id, and never preserve its details only in summary_en. Keep hand/foot contacts,
+gaze, posture, manner and naturalness at their original source position. These compatible
+refinements do not create a conflicting opening. Keep them in their source phase without
+rewriting or dropping them merely to avoid an opening phrase. Guide timing, placement and camera remain authoritative; natural body
+preparation and weight transfer fit within the declared action interval. Do not copy proxy
+joint mechanics. Explicit user poses/contacts and + Regia remain constraints; ask about
+genuinely incompatible instructions. Do not add a mandatory hand support or extra gesture.
+When request_timeline is complete_imported_base, the request already contains the
+unchanged Stage action and camera sequence. Translate each source instruction once,
+including its times. The program omits only recognized equivalent timed clauses
+from the inserted guide text. Do not invent another timeline from the video or
+copy remaining guide details into action_en. Preserve every requested action,
+contact, camera instruction and temporal relationship; a guide event alone is not
+a translation. This does not change guide authority or request precedence.
+For stage_compact_v4, treat incidental proxy articulation as approximate, not a fixed
+joint target. Reconstruct plausible coordinated body dynamics within the declared
+action interval, retaining the action, path, endpoint and explicit user contacts.
+When a natural performance is requested, express the physical preparation inherent
+in that action (for example, forward torso lean and weight transfer before rising
+from a seat), without adding a separate beat or changing the declared timing.
+Do not invent a head turn, hand support, or any extra action absent from the request.
+If stage_environment_layout is present, only the listed photos may have their
+placement and perspective adapted to Stage. Preserve their visual design and existing
+props without duplication. Other environment references keep their declared scope.
+This is not a camera change: + Regia and the selected camera guide remain authoritative.
+When a guide has inserted_by_program=true, NEVER emit its guide_id. A literal <Video N>
+in the current request is a valid reference token, not a request for a guide_id object.
+The program inserts the guide once at the supplied segment_id before that span's actions,
+or at the opening when placement=opening and there are no source segments. A full-cut Stage video
+continues across later + Regia blocks; translate only the source actions there.
+For other guide formats, when the request contains ONLY motion already covered by a guide, use that guide event
 as the narrative instead of appending an action that retells it. In this case a single
 guide_id object can be the entire narrative_parts list. Keep additional requested events,
 dialogues, setting details and shot events when present; do not discard them to simplify the response.
@@ -291,23 +349,32 @@ and stopping), preserving the guide's opening facts without reciting guide timin
 Use canonical Subject tokens for any additional actions; do not call final Subjects
 mannequins or boxes. Keep verbatim_prompt_en unchanged and insert it only through its event.
 If an explicit requested opening contradicts the guide, ask which opening to follow.
-Use the guide token and its role in summary_en when relevant. A style guide does not establish
+Use the guide token and its role in summary_en when relevant.
+In summary_en use the exact direction_guides token, for example <Video 1> or <Picture 3>.
+The id values such as video_1 and picture_3 are internal event keys, never public reference
+labels. They belong only in guide_id objects; do not write "video_1 guide" in the summary.
+Do not invent a guide token when the corresponding guide is absent or inactive.
+Use the guide's declared role; do not conflate camera motion, Subject motion and style.
+A style guide does not establish
 opening presence, identity or clothing. A spatial map's marks mean only the declared mapping;
 never infer hidden geometry or distances. initial_composition defines the mapped opening
 positions but not identity, clothes, pixel equality or immobility. Frame anchors are concrete
 frame references at their specified phase, not a generic initial composition.
 Video camera guides provide camera motion only; Subject-motion guides provide mapped motion
 only; combined guides provide both and consume one Video slot. Never transfer their appearance,
-background, mannequin-like rigidity, voice or audio. Never infer a previous video's ending.
+background, floor grid, mannequin-like rigidity, voice or audio. Floor grids belonging to
+a motion-guide preview must not be transferred into the generated scene. This does not
+remove a floor or other environment details supplied by separate target-scene references.
+Never infer a previous video's ending.
 Do not invent a new Subject for a guide. Do not add pose/state assertions for actors who enter
 later unless the user explicitly supplies them; ask if an opening mapping conflicts with entry.
 
 Before returning JSON, check that EVERY supplied dialogue ID has exactly one dialogue_id or
 off_screen_audio_id object, EVERY enabled guide has one guide_id object, and all shot_id objects appear in order.
 If camera_direction is present, there is exactly one camera_id object at its requested phase.
-Every supplied request_segments ID must appear exactly once, in source order, with each
-segment's content after its own segment_id and before the next one. Never emit a segment_id
-when request_segments is absent. No action object may contain a speech placeholder or speaker
+When request_segments is supplied, narrative_parts is an object containing every supplied
+ID, each with its OWN translated content array. Otherwise narrative_parts is the ordinary
+ordered array. Never emit segment_id objects. No action object may contain a speech placeholder or speaker
 introduction. Ordinary action objects are complete clauses; a timing lead-in split by a
 request segment boundary may remain a short punctuated fragment, as specified above.
 If clarification is needed, use a short question about the user's choices in the

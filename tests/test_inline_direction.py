@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from app.api import create_app
 from app.compiler import StructuralError, render
+from app.connections import strict_schema
 from app.domain import CompileInput, CurrentInterpretation
 from app.inline_direction import request_segments
 from app.interpreter import OllamaClient, input_hash, model_context
@@ -49,11 +50,11 @@ class InlineDirectionTests(unittest.TestCase):
     def test_local_changes_without_dialogue_stay_in_one_shot_at_the_source_boundaries(self):
         detailed=self.detailed()
         self.assertEqual(detailed.count('[Shot'),1)
-        self.assertLess(detailed.index('holds a static shot'),detailed.index('is seated'))
+        self.assertLess(detailed.index('holds a static medium close-up'),detailed.index('is seated'))
         self.assertLess(detailed.index('At 2 seconds,'),detailed.index('moves upward in a pedestal move'))
         self.assertLess(detailed.index('moves upward in a pedestal move'),detailed.index('stands up'))
-        self.assertEqual(detailed.count('Use a medium close-up of <Subject 1>.'),2)
-        self.assertEqual(detailed.count('holds a static shot'),2)
+        self.assertEqual(detailed.count('medium close-up of <Subject 1>'),2)
+        self.assertEqual(detailed.count('holds a static'),2)
         self.assertNotIn('throughout the cut',detailed)
         self.assertNotIn('{{',detailed)
         self.assertNotIn('[[regia:',detailed)
@@ -83,7 +84,7 @@ class InlineDirectionTests(unittest.TestCase):
             self.assertFalse(result.confirmation_allowed)
             self.assertIn('Il tempo del blocco Regia deve precedere la fine del cut.',result.issues)
 
-    def test_spelled_out_italian_and_english_times_match_the_arianna_regression(self):
+    def test_spelled_out_italian_and_english_times_match_the_Alex_regression(self):
         for phrase,field,value,expected in [
             ('dopo due secondi','delay_s',2.0,'After 2 seconds,'),
             ('Dopo DUE secondi,','delay_s',2.0,'After 2 seconds,'),
@@ -123,7 +124,7 @@ class InlineDirectionTests(unittest.TestCase):
 
     def test_plus_shot_boundaries_are_assembled_by_program_and_dialogue_stays_verbatim(self):
         raw=self.raw | dict(request='[Shot 1] [[regia:c1]] <Subject 1> dice d1. [Shot 2] At 00:04.000, [[regia:c2]] <Subject 1> si alza.',
-                            camera_blocks=self.raw['camera_blocks'][:2],dialogues=[dict(id='d1',text='  Ciao, Arianna!  ',language='Italian',speaker_subject=1,confirmed=True)])
+                            camera_blocks=self.raw['camera_blocks'][:2],dialogues=[dict(id='d1',text='  Ciao, Alex!  ',language='Italian',speaker_subject=1,confirmed=True)])
         inputs=CompileInput.model_validate(raw)
         segments=request_segments(inputs)
         self.assertEqual([[event.get('shot_id') for event in s['events']] for s in segments],[['s1',None],['s2',None]])
@@ -131,12 +132,12 @@ class InlineDirectionTests(unittest.TestCase):
         detailed=self.detailed(raw,parts)
         self.assertEqual(detailed.count('[Shot'),2)
         self.assertIn('[Shot 2] At 00:04.000,',detailed)
-        self.assertIn('<d>[Italian]   Ciao, Arianna!  </d>.',detailed)
+        self.assertIn('<d>[Italian]   Ciao, Alex!  </d>.',detailed)
         self.assertLess(detailed.index('</d>.'),detailed.index('[Shot 2]'))
         context=model_context(inputs)
         self.assertNotIn('shot_sequence',context)
         self.assertEqual(context['request_segments'],segments)
-        self.assertNotIn('Ciao, Arianna!',json.dumps(context))
+        self.assertNotIn('Ciao, Alex!',json.dumps(context))
 
     def test_invalid_blocks_fail_before_a_model_call(self):
         invalid=[dict(request='[[regia:c9]] Una stanza.'),dict(request='[[regia:c1] Una stanza.'),
@@ -167,7 +168,7 @@ class InlineDirectionTests(unittest.TestCase):
         self.assertEqual(len(segments),1)
         self.assertEqual([event['camera_id'] for event in segments[0]['events']],['c1','c2','c3'])
         detailed=self.detailed(raw,[dict(segment_id='r1'),dict(action_en='<Subject 1> waits.')])
-        self.assertEqual(detailed.count('holds a static shot'),2)
+        self.assertEqual(detailed.count('holds a static'),2)
         self.assertEqual(detailed.count('moves upward in a pedestal move'),1)
 
     def test_exclusions_and_video_camera_guides_do_not_silently_discard_camera_choices(self):
@@ -186,8 +187,11 @@ class InlineDirectionTests(unittest.TestCase):
         context=model_context(inputs)
         self.assertNotIn('[[regia:',json.dumps(context))
         schema=response_schema(inputs)
-        branches=schema['anyOf'][0]['properties']['narrative_parts']['items']['anyOf']
-        self.assertIn({'$ref':'#/$defs/RequestSegmentPart'},branches)
+        groups=schema['anyOf'][0]['properties']['narrative_parts']
+        self.assertEqual(groups['type'],'object')
+        self.assertEqual(groups['required'],['r1','r2','r3'])
+        branches=groups['properties']['r1']['items']['anyOf']
+        self.assertNotIn({'$ref':'#/$defs/RequestSegmentPart'},branches)
         self.assertNotIn({'$ref':'#/$defs/ShotPart'},branches)
         self.assertEqual(schema['$defs']['RequestSegmentPart']['properties']['segment_id']['enum'],['r1','r2','r3'])
         wire=plan(self.parts).model_dump()
@@ -197,6 +201,60 @@ class InlineDirectionTests(unittest.TestCase):
         self.assertEqual(result.metrics.inference_calls,1)
         self.assertEqual(request.call_count,2)  # Inventario e una sola compilazione simulata.
         self.assertEqual(render(inputs,result.interpretation,'replay').prompt,result.prompt)
+
+    def test_grouped_response_preserves_opening_before_delayed_direction_in_one_call(self):
+        raw=self.raw|dict(request='<Subject 1> guarda fuori dalla finestra. dopo 3 secondi [[regia:c1]] <Subject 1> si volta e abbassa lo sguardo.',
+                          camera_blocks=[block('c1',movement='truck_left',subject=1)])
+        inputs=CompileInput.model_validate(raw)
+        # Reverse JSON property order: only the source determines narrative order.
+        groups={'r2':[dict(action_en='<Subject 1> turns and lowers her gaze.')],
+                'r1':[dict(action_en='<Subject 1> looks out of the window.')]}
+        wire=plan(self.parts).model_dump()|dict(narrative_parts=groups)
+        with patch.object(OllamaClient,'_request',side_effect=[dict(models=[dict(name='synthetic',digest='test')]),
+                dict(done=True,done_reason='stop',message=dict(content=json.dumps(wire)))]) as request:
+            result=OllamaClient().compile(inputs,'synthetic')
+        self.assertEqual(result.status,'proposal',result.issues)
+        self.assertEqual(request.call_count,2)
+        self.assertEqual(result.metrics.inference_calls,1)
+        detailed=result.prompt.split('detailed_description:\n')[1].split('\n\noverall_soundscape:')[0]
+        self.assertLess(detailed.index('looks out of the window'),detailed.index('After 3 seconds,'))
+        self.assertLess(detailed.index('After 3 seconds,'),detailed.index('turns and lowers her gaze'))
+        self.assertEqual(detailed.count('After 3 seconds,'),1)
+        self.assertEqual(detailed.count('[Shot'),1)
+        self.assertEqual(wire['narrative_parts'],groups)
+        for schema in [response_schema(inputs),strict_schema(response_schema(inputs))]:
+            proposal=schema.get('anyOf',[schema])[0]
+            node=proposal['properties']['narrative_parts']
+            if 'anyOf' in node:node=node['anyOf'][0]
+            self.assertEqual(node['required'],['r1','r2'])
+            self.assertFalse(node['additionalProperties'])
+
+    def test_grouped_response_rejects_missing_empty_unknown_and_injected_boundaries(self):
+        inputs=CompileInput.model_validate(self.raw)
+        valid={f'r{i+1}':[self.parts[2*i+1]] for i in range(3)}
+        for invalid in [dict(r1=valid['r1']),valid|dict(r1=[]),valid|dict(r4=[]),
+                        valid|dict(r1='not an event list'),valid|dict(r1=[dict(segment_id='r2')]),
+                        valid|dict(r1=[dict(shot_id='s1')]),valid|dict(r1=[dict(camera_id='main')])]:
+            with self.subTest(groups=invalid),self.assertRaises(ValidationError):
+                NarrativePlan.model_validate(plan(self.parts).model_dump()|dict(narrative_parts=invalid),
+                                             context={'request_segments':request_segments(inputs)})
+        with self.assertRaises(ValidationError):
+            NarrativePlan.model_validate(plan(self.parts).model_dump()|dict(narrative_parts=valid))
+        # Historical plans still use their original flat representation.
+        self.assertEqual(NarrativePlan.model_validate(plan(self.parts).model_dump()),plan(self.parts))
+
+    def test_grouped_dialogue_and_empty_camera_tail_keep_existing_render_guards(self):
+        raw=self.raw|dict(request='[[regia:c1]] battuta d1. [[regia:c2]]',
+                          camera_blocks=self.raw['camera_blocks'][:2],dialogues=[dict(id='d1',text='  Eccomi!  ',language='Italian',speaker_subject=1,confirmed=True)])
+        inputs=CompileInput.model_validate(raw)
+        wire=plan(self.parts).model_dump()|dict(narrative_parts={'r1':[dict(dialogue_id='d1')],'r2':[]})
+        parsed=NarrativePlan.model_validate(wire,context={'request_segments':request_segments(inputs)})
+        result=render(inputs,parsed.interpretation(),'grouped')
+        self.assertIn('<d>[Italian]   Eccomi!  </d>.',result.prompt)
+        self.assertEqual(result.prompt.count('moves upward in a pedestal move'),1)
+        wire['narrative_parts']['r2']=[dict(action_en='<Subject 1> runs away.')]
+        with self.assertRaisesRegex(StructuralError,'tratto vuoto'):
+            render(inputs,NarrativePlan.model_validate(wire,context={'request_segments':request_segments(inputs)}).interpretation(),'invention')
 
     def test_scene_renumbering_updates_block_subject_and_notes_without_changing_marker_identity(self):
         raw=copy.deepcopy(self.raw);raw['camera_blocks'][0]['camera']['notes']='Segui <Subject 1>.'
@@ -230,7 +288,7 @@ class InlineDirectionTests(unittest.TestCase):
                 self.assertEqual(after['input_snapshot']['camera_blocks'][0]['camera']['framing'],'wide')
                 self.assertEqual(after['input_snapshot']['camera_blocks'][0]['camera']['notes'],'Composizione simmetrica.')
                 self.assertIn('Use a symmetrical composition.',after['text'])
-                self.assertIn('Use a wide shot.',after['text'])
+                self.assertIn('The camera holds a static wide shot.',after['text'])
                 self.assertEqual(fake.calls,1)
 
 

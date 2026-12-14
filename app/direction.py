@@ -16,7 +16,47 @@ GUIDE_EVENT = re.compile(r'\{\{guide:((?:picture|video)_[1-9][0-9]*)\}\}(?:[ \t]
 CAMERA_EVENT = re.compile(r'\{\{camera:main\}\}(?:[ \t]*\.+)?')
 
 
-def camera_instruction(camera):
+def video_cut_usage(video, continuation_id=None):
+    """An old positive activation is explicit use; absence is never exclusion."""
+    if isinstance(video, dict):
+        choice = video.get('cut_usage')
+        identity = video.get('id')
+        guidance = video.get('guidance')
+        enabled = isinstance(guidance, dict) and guidance.get('enabled') is True
+    else:
+        choice, identity = video.cut_usage, video.id
+        enabled = bool(video.guidance and video.guidance.enabled)
+    if choice is not None: return choice
+    return 'use' if enabled or identity == continuation_id and continuation_id is not None else None
+
+
+ANGLE_MODIFIERS = {
+    'eye_level': 'eye-level', 'low': 'low-angle', 'high': 'high-angle',
+    'bird_eye': 'overhead', 'worm_eye': 'ground-level low-angle',
+    'dutch': 'Dutch-angle', 'over_shoulder': 'over-the-shoulder', 'pov': 'point-of-view',
+}
+
+
+def camera_shot_phrase(camera):
+    """One noun phrase, with only explicitly selected framing/angle/target."""
+    context = camera.context()
+    modifiers = []
+    if camera.movement == 'static':
+        modifiers.append('static')
+    if camera.angle:
+        modifiers.append(ANGLE_MODIFIERS[camera.angle])
+    framing = context.get('framing', 'shot')
+    # Keep the anatomical limit attached to the framing, after any target.
+    detail = ''
+    if camera.framing == 'american':
+        framing, detail = framing.split(', ', 1)
+    description = (', '.join(modifiers) + ' ' if modifiers else '') + framing
+    article = 'an' if description[0].lower() in 'aeiou' else 'a'
+    target = f" of {context['target']}" if camera.subject else ''
+    return f'{article} {description}{target}' + (f', {detail}' if detail else '')
+
+
+def camera_instruction(camera, *, cut=False):
     context = camera.context()
     phrases = []
     scope = {'throughout': 'Maintain the following camera setup throughout the cut.',
@@ -24,19 +64,26 @@ def camera_instruction(camera):
              'during_dialogue': 'Use the following camera setup during the following dialogue.'}
     if camera.placement in scope:
         phrases.append(scope[camera.placement])
-    if camera.framing:
-        framing = context['framing']
-        target = f" of {context['target']}" if camera.subject else ''
-        article = 'an' if framing[0].lower() in 'aeiou' else 'a'
-        phrases.append(f'Use {article} {framing}{target}.')
-    if camera.angle:
-        angle = context['angle']
-        article = 'an' if angle[0].lower() in 'aeiou' else 'a'
-        phrases.append(f'Use {article} {angle}.')
-    if camera.movement:
-        motion = ' '.join(context[key] for key in ('movement', 'amplitude', 'speed') if key in context)
-        phrases.append(f'The camera {motion}.')
-    if camera.subject and not camera.framing:
+    motion = ' '.join(context[key] for key in ('movement', 'amplitude', 'speed') if key in context)
+    view = camera_shot_phrase(camera) if camera.framing or camera.angle or camera.movement == 'static' else None
+    if cut and view:
+        separator = ',' if camera.framing == 'american' else ''
+        movement = f'{separator} and {motion}' if camera.movement and camera.movement != 'static' else ''
+        phrases.append(f'The camera cuts to {view}{movement}.')
+    else:
+        if cut:
+            phrases.append('The shot changes.')
+        if camera.movement == 'static':
+            phrases.append(f'The camera holds {view}.')
+        elif camera.movement:
+            if view:
+                phrases.append(f'In {view}, the camera {motion}.')
+            else:
+                target = f", targeting {context['target']}" if camera.subject else ''
+                phrases.append(f'The camera {motion}{target}.')
+        elif view:
+            phrases.append(f'The scene is shown in {view}.')
+    if camera.subject and not view and not camera.movement:
         phrases.append(f"The camera targets {context['target']}.")
     phrases.extend(filter(None, [optics_instruction(camera.optics), focus_instruction(camera.focus)]))
     return ' '.join(phrases)
@@ -101,6 +148,27 @@ class GuideMapping(DirectionDTO):
         return self
 
 
+class SceneProp(DirectionDTO):
+    name: str = Field(min_length=1, max_length=120)
+    shape: str = Field(min_length=1, max_length=200)
+    relation: Literal['existing', 'additional', 'no_environment_reference']
+    source_picture_id: str | None = Field(default=None, max_length=36)
+    locator_en: str = Field(default='', max_length=600)
+    environment_layout: Literal['adapt_to_stage'] | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @model_validator(mode='after')
+    def plain_fields(self):
+        if any(any(ord(c) < 32 or c in '<>{}[]' for c in value) or re.search(r'(?:subject_definitions|summary|retention_analysis|detailed_description|overall_soundscape|non_diegetic_music)\s*:',value,re.I) for value in [self.name, self.shape, self.locator_en]):
+            raise PydanticCustomError('guide_error', 'Props: usa nomi e precisazioni inglesi senza marcatori o a capo.')
+        if self.relation != 'existing' and self.source_picture_id:
+            raise PydanticCustomError('guide_error', 'L’immagine di sfondo appartiene solo a un prop già presente.')
+        if self.relation == 'existing' and not self.source_picture_id and not self.locator_en.strip():
+            raise PydanticCustomError('guide_error', 'Props: scegli l’immagine di sfondo oppure identifica in inglese l’oggetto già presente.')
+        if self.environment_layout and (self.relation != 'existing' or not self.source_picture_id):
+            raise PydanticCustomError('guide_error', 'L’adattamento dello sfondo richiede un prop già presente e un’immagine Ambiente esplicita.')
+        return self
+
+
 class GuideUsage(DirectionDTO):
     enabled: bool = False
     mappings: list[GuideMapping] = Field(default_factory=list,max_length=12)
@@ -109,6 +177,7 @@ class GuideUsage(DirectionDTO):
     at_s: float | None = Field(default=None,ge=0,le=15,allow_inf_nan=False)
     workflow: str = Field(default='',max_length=400)
     continuity_checked: bool = False
+    scene_props: list[SceneProp] = Field(default_factory=list, max_length=64, exclude_if=lambda value: not value)
 
     @model_validator(mode='after')
     def safe_template(self):
@@ -144,7 +213,110 @@ def guide_opening(reference):
     return None
 
 
-def guide_text(reference,kind):
+def opening_facts(text):
+    """Only explicit, recognizable facts; absence of a match is not a conflict.
+
+    This is not a semantic parser. In particular, future actions, negations
+    and unknown wording must not become guessed initial facts.
+    """
+    text = text.lower()
+    if re.search(r'\b(?:later|will|after|not yet)\b', text): return {}
+    facts = {}
+    outside = r'(?:out of|outside) (?:the )?frame|off[- ]screen|not visible'
+    if re.search(r'\b(?:not|never)\b', text) and not re.search(outside, text): return {}
+    if re.search(r'\b(?:not|never) (?:out of|outside|off[- ]screen)', text): return {}
+    if re.search(outside, text): facts['presence'] = 'out_of_frame'
+    elif re.search(r'\b(?:visible|in (?:the )?frame|full shot|partial view|shown|walking|walks|standing|stands|seated|sitting|sits|waiting|waits|approaches|arriving|enters)\b', text): facts['presence'] = 'in_frame'
+    pose = re.search(r'\b(seated|sitting|standing|sits|stands)\b(?!\s+(?:up|down)\b)', text)
+    if pose and not re.search(r'\b(?:not|never)\s+(?:\w+\s+){0,2}$', text[:pose.start()]):
+        facts['pose'] = 'seated' if pose[1] in {'seated','sitting','sits'} else 'standing'
+    position = re.search(r'\b(?:on|at|in) (?:the )?(center|centre|left|right)(?: side)?(?: of (?:the )?(?:frame|screen|image))?(?=[,.!?;]|$)', text)
+    if position: facts['position'] = 'center' if position[1]=='centre' else position[1]
+    if position: facts.setdefault('presence','in_frame')
+    if re.search(r'\bfacing (?:away from|with (?:\w+ )?back to) (?:the )?camera|\bback (?:is )?(?:toward|to) (?:the )?camera', text): facts['orientation']='away'
+    elif re.search(r'\bfacing (?:the )?camera', text): facts['orientation']='camera'
+    if facts.get('pose') == 'seated':
+        # A support surface is different from screen placement. Ignore body
+        # contacts such as hands on thighs when locating the seated support.
+        for support in re.finditer(r'\bon (?:the |a |an )?((?:[\w-]+ ){0,3}(?:armrest|chair|sofa|couch|bed|floor|bench|stool|cushion))(?:\b|$)', text):
+            if re.search(r'\b(?:hands|hand|feet|foot)\s*(?:(?:resting|placed|supported)\s*)?$', text[:support.start()]): continue
+            words = support[1].split()
+            facts['support'] = 'armrest' if 'armrest' in words else 'sofa' if words[-1]=='couch' else words[-1]
+            break
+    return facts
+
+
+def guide_opening_constraints(data, reference):
+    """One initial-state view for both model context and renderer checks.
+
+    Read Opening and start-pose declarations, never closing/outgoing states.
+    New Stage receipts carry structured initial states; legacy/custom guides
+    retain conservative text-based facts. No narrative is rewritten.
+    """
+    from app.stage_guides import request_overrides_stage
+    if request_overrides_stage(data, reference):
+        return {}
+    opening = guide_opening(reference)
+    if not opening: return {}
+    mappings = reference.guidance.mappings
+    def resolve(text):
+        for mapping in sorted(mappings, key=lambda m:len(m.figure.strip()), reverse=True):
+            text = text.replace(mapping.figure.strip(), f'<Subject {mapping.subject}>')
+        return text
+    opening = resolve(opening); source = resolve(reference.guidance.prompt_en)
+    imported = None
+    from app.stage_guides import stage_source, environment_token
+    authenticated = stage_source(data, reference, 'video')
+    if authenticated:
+        binding = authenticated[2]
+        imported = next((r for r in reversed(data.stage_imports) if any(b == binding for b in r.get('references', {}).values())), None)
+    result = {}
+    for mapping in mappings:
+        if mapping.subject is None: continue
+        token = f'<Subject {mapping.subject}>'; target = re.escape(token); facts = {}
+        for clause in re.split(r'(?<=[.!?;])\s+', opening):
+            at = clause.find(token)
+            if at < 0: continue
+            body = clause[at+len(token):].split('<Subject ',1)[0]
+            prefix = clause[:at] if '<Subject ' not in clause[:at] else ''
+            facts.update(opening_facts(prefix+' '+body))
+        subject_prefix = r'(?:The (?:character|subject) (?:of |mapped to ))?'
+        pose = re.search(r'^'+subject_prefix+target+r' (?:starts in this pose:|starts|is) ([^\n]+)', source, re.M)
+        if pose: facts.update({k:v for k,v in opening_facts(pose[1]).items() if k != 'presence'})
+        # An explicit delayed entry is initial absence; a later exit or a
+        # closing-frame absence cannot change the opening presence.
+        actor = subject_prefix + target + (r'|[Tt]he character' if len(mappings)==1 else '')
+        delayed = re.search(r'^(?:' + actor + r') (?:is|remains) (?:outside|out of) the frame until [\d.]+\s*s\b', source, re.M)
+        if imported:
+            states = authenticated[2].get('opening_states', {})
+            state = states.get(mapping.figure.strip(), {})
+            if state.get('presence') in {'in_frame','partially_in_frame','out_of_frame'}:
+                facts['presence'] = 'out_of_frame' if state['presence']=='out_of_frame' else 'in_frame'
+            if isinstance(state.get('pose_en'),str):
+                facts.update({k:v for k,v in opening_facts(state['pose_en']).items() if k in {'pose','support','orientation'}})
+            base = imported.get('request_base', {})
+            if isinstance(base, dict) and isinstance(base.get('source_text'),str) and re.search(r'^At the opening, '+target, base['source_text'], re.M):
+                current = re.search(r'^At the opening, '+target+r' is ([^\n]+)', data.request, re.M)
+                if current:
+                    # The current request may refine a placement not expressed
+                    # in the guide, including an explicit user edit to the base.
+                    for key, value in opening_facts(current[1]).items(): facts.setdefault(key,value)
+                declared_pose = re.search(r'^'+target+r' (?:starts in this pose:|starts|is) ([^\n]+)', data.request, re.M)
+                if declared_pose:
+                    for key,value in opening_facts(declared_pose[1]).items():
+                        if key in {'pose','support'}: facts.setdefault(key,value)
+        environments = {environment_token(data, p.model_dump()) for p in reference.guidance.scene_props if p.relation=='existing'} - {None}
+        if len(environments)==1: facts['environment']=next(iter(environments))
+        if delayed: facts['presence']='out_of_frame'
+        result[token]=facts
+    return result
+
+
+def guide_text(reference,kind,data=None):
+    if data is not None:
+        from app.stage_guides import compact_stage_guide
+        compact = compact_stage_guide(data, reference, kind)
+        if compact is not None: return compact
     token=f'<{kind.title()} {reference.slot}>';g=reference.guidance
     if kind=='video':
         instruction={'camera':f'Use only the camera movement from {token}.',
@@ -172,6 +344,9 @@ def guide_text(reference,kind):
             instructions.append('The following declared opening governs initial presence and placement. '
                 'A Subject whose proxy enters later remains outside the frame until that entry.')
     if g.prompt_en:instructions.append(g.prompt_en)
+    if data is not None and g.scene_props:
+        from app.stage_guides import prop_instruction
+        instructions.extend(prop_instruction(prop.model_dump(), data) for prop in g.scene_props)
     text=' '.join(instructions)
     return text if text.rstrip().endswith(('.', '!', '?')) else text+'.'
 
@@ -196,6 +371,7 @@ def validate_direction(data):
     if len(camera_videos)>1 or camera_videos and camera and camera.movement:
         raise PydanticCustomError('direction_error','Scegli una sola sorgente per il movimento camera: menu oppure un Video guida. Inquadratura e angolazione restano combinabili.')
     motion_targets=set()
+    environment_layouts = {}
     for ref in [*pictures,*videos]:
         g=ref.guidance
         if any(not m.figure.strip() or (m.role in {'camera_start','camera_direction'}) == (m.subject is not None) for m in g.mappings):
@@ -225,3 +401,10 @@ def validate_direction(data):
     known={f'<Subject {u}>' for u in units}|{f'<Picture {p.slot}>' for p in data.active_pictures}|{v.token for v in data.active_videos}|{a.token for a in data.audio_references}
     for ref in [*pictures,*videos]:
         if set(re.findall(r'<[^>]*>',ref.guidance.prompt_en))-known or '<' in re.sub(r'<[^>]*>','',ref.guidance.prompt_en):raise PydanticCustomError('guide_error','Il prompt guida usa riferimenti H3 non attivi o malformati.')
+        for prop in ref.guidance.scene_props:
+            if prop.source_picture_id and not any(p.id == prop.source_picture_id and p.role == 'environment' for p in data.active_pictures):
+                raise PydanticCustomError('guide_error', f'Prop {prop.name}: l’immagine di sfondo è assente, esclusa o non ha ruolo Ambiente.')
+            if prop.source_picture_id:
+                previous = environment_layouts.setdefault(prop.source_picture_id, prop.environment_layout)
+                if previous != prop.environment_layout:
+                    raise PydanticCustomError('guide_error', 'La stessa immagine Ambiente richiede una sola scelta di disposizione in tutte le guide attive.')

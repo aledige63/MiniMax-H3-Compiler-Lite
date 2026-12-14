@@ -1,5 +1,7 @@
 # Usare l’export di Stage con il Compiler
 
+**Novità locale, 11 dicembre 2026:** il pulsante **Importa da Stage** legge i pacchetti ZIP v1 con anteprima, associazione dei Subject e riepilogo prima del salvataggio. Vedere [Importazione Stage](IMPORTAZIONE-STAGE-IT.md). Funzione in collaudo, non inclusa nella release pubblica 1.5.0; il flusso manuale sotto rimane disponibile.
+
 Disponibile da Compiler **1.1.0** con l’output di **Stage 0.9.0** e successive
 versioni che mantengono questo formato. [English](STAGE-EN.md).
 Stage: https://github.com/aledige63/Stage/releases/tag/v0.9.0.
@@ -45,7 +47,7 @@ scelta se la richiesta contraddice la guida. La fedeltà visiva e le traiettorie
 H3 restano da controllare: il prompt non è un vincolo geometrico certificato.
 
 Il Compiler archivia l’MP4 per la consultazione ma non lo invia al modello chat,
-non avvia H3 e non importa automaticamente MP4/TXT/JSON come pacchetto unico.
+non avvia H3. Il pulsante Importa da Stage consente di importare il pacchetto ZIP con anteprima e associazioni esplicite, oppure la sola descrizione quando presente.
 Caricare o cambiare menu non avvia inferenze. Le versioni già salvate restano
 intatte; una nuova proposta richiede Compila/Ricompila.
 

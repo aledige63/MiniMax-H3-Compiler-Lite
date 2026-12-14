@@ -293,7 +293,7 @@ class OptionalAccessTests(unittest.TestCase):
     def test_password_optional_on_lan_and_short_password_does_not_change_policy(self):
         with tempfile.TemporaryDirectory() as directory:
             app = create_app(directory, lan=True, allowed_hosts=['host.local'])
-            with TestClient(app, base_url='http://host.local:8767', client=('10.0.0.50', 5000)) as client:
+            with TestClient(app, base_url='http://host.local:8767', client=('203.0.113.50', 5000)) as client:
                 self.assertEqual(client.get('/api/projects').status_code, 200)
                 self.assertEqual(client.put('/api/access/settings', json={'enabled': True, 'password': 'short'}).status_code, 422)
                 self.assertFalse(client.get('/api/access/status').json()['enabled'])

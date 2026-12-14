@@ -20,7 +20,7 @@ from app.repository import Repository
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--model', required=True)
-    parser.add_argument('--output', type=Path, default=Path('benchmark-runs/m3-vision.json'))
+    parser.add_argument('--output', type=Path, default=Path('reports/m3-vision.json'))
     args = parser.parse_args()
     report = {'model': args.model, 'fixture': 'blue short-sleeved T-shirt drawing on white', 'jobs': []}
     with tempfile.TemporaryDirectory(prefix='minimax-m3-real-') as directory:

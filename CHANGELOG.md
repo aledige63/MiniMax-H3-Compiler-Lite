@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0 — 14 December 2026
+
+- **Import from Stage**: verified ZIPs and checksums, media preview, explicit Subject/environment mappings, protected draft application and reimport comparison. Guides start inactive; no automatic analysis or compilation.
+- **Stage request**: description-only import or an editable base request alongside media. Cursor insertion and protected replacement of the earlier imported passage. Optional camera instructions, off by default.
+- **Guides and environment**: compact descriptions, existing props mapped to an Environment Picture, and an explicit choice to adapt the Stage layout. Edited requests take priority over the old base; human actions are not automatically inferred from geometry alone.
+- **Timeline**: when a complete camera-inclusive imported base remains unchanged and its provenance is verified, recognized timed clauses already in the request are not repeated in the guide. Different details, unknown instructions and manual notes remain preserved.
+- **Direction and compilation**: tighter narrative segments, camera prose from explicit selections only, consistent guide tokens, persistent error diagnostics and an explicit Video usage choice.
+- **Management**: protected permanent library-trash deletion, controlled UI restart, LAN fixes and optional backup rotation retaining a checkpoint and three verified copies.
+
+[Release 1.6.0](docs/RELEASE-1.6.0-EN.md)
+
+
 ## 1.5.0 — 2 December 2026, prepared and unpublished
 
 - Assisted updates in Settings: verification, backup, copied-data trial, restart and recovery; dedicated Mac and Windows packages.

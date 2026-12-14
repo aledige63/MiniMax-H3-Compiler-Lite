@@ -13,6 +13,11 @@ class UpdateCheckCommand(DTO):
     command_id: UUID
 
 
+class RestartCommand(UpdateCheckCommand):
+    instance_id: UUID
+    confirmed: Literal[True]
+
+
 class UpdateInstallCommand(UpdateCheckCommand):
     offer_id: UUID
     version: str = Field(pattern=r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
@@ -168,8 +173,9 @@ class ExportSelection(DTO):
 
 
 class PurgeSelection(DTO):
-    scope: Literal['trash','cut','scene','project'] = 'trash'
+    scope: Literal['trash','cut','scene','project','library_picture','library_unit'] = 'trash'
     resource_id: UUID | None = None
+    project_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class PurgeCommand(DTO):

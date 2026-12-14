@@ -33,7 +33,7 @@ def synthetic_video():
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--model',default=DEFAULT_TEXT_MODEL)
-    parser.add_argument('--output',type=Path,default=Path('benchmark-runs/m4-real.json'));args=parser.parse_args()
+    parser.add_argument('--output',type=Path,default=Path('reports/m4-real.json'));args=parser.parse_args()
     report={'model':args.model,'system_prompt_sha256':hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
             'note':'Fixture sintetiche; nessuna analisi semantica del video o generazione H3. Stato dichiarato esplicitamente.', 'runs':[]}
     args.output.parent.mkdir(parents=True,exist_ok=True)

@@ -23,7 +23,7 @@ Se Python 3.12 è già disponibile, riusalo. In caso contrario consulta
 https://www.python.org/downloads/ e installa Python 3.12 x64 con pip/launcher.
 
 3. ESTRAZIONE E DOCUMENTAZIONE
-Estrai completamente in una cartella locale nuova, fuori da Drive/OneDrive.
+Estrai completamente in una cartella locale nuova, fuori da Drive/cloud sync.
 Apri la sottocartella dove compaiono Avvia.cmd e start.py. Controlla:
 - LICENSE: MIT e Copyright (c) 2026 aledige;
 - THIRD-PARTY-NOTICES.md: sezioni Italiano ed English;

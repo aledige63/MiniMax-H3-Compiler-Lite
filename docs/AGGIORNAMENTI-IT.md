@@ -1,5 +1,37 @@
 # Aggiornamenti assistiti — 1.5.0
 
+## Riavvia Compiler dalle Impostazioni
+
+In **Impostazioni → Accesso**, vicino agli indirizzi LAN, **Riavvia Compiler**
+apre una conferma. Funziona anche dal PC collegato al Mac, secondo la stessa
+protezione con password dell'applicazione. Il riavvio interrompe temporaneamente
+tutti i browser collegati: salvare anche il lavoro negli altri browser.
+
+La pagina corrente salva la bozza e il testo manuale prima di inviare il comando.
+Errori di salvataggio o modifiche non salvate a connessioni, modelli e accesso
+bloccano l'operazione. Compilazioni, analisi, arricchimenti, ASR, verifiche e
+aggiornamenti devono essere terminati; il server ricontrolla la coda e sospende
+nuove scritture prima di chiudersi ordinatamente.
+
+La pagina attende una nuova istanza del Compiler e si ricarica al ritorno del
+collegamento. Se la risposta al comando va persa, non viene inviato un secondo
+riavvio. Dopo circa un minuto compaiono **Riprova collegamento** e **Chiudi**:
+non inviano altri riavvii. Il riavvio riguarda il Compiler, conserva archivio e
+impostazioni e non scarica versioni o modelli. Non riavvia il computer né Ollama.
+
+Supportato dagli avvii Avvia/start.py e scripts.serve, incluso il servizio Mac
+che usa scripts.serve. Con un avvio personalizzato privo della gestione del
+riavvio, il pulsante resta disabilitato con una spiegazione. Lasciare aperto Avvia
+se usato. Il normale arresto da terminale o del servizio continua ad arrestarlo.
+
+Se l'IP cambia, usare preferibilmente il nome del computer, ad esempio
+`http://compiler-host.local:8767/`, oppure l'IP attuale mostrato sul
+Mac. Il controllo degli host riconosce anche l'IP effettivo della connessione LAN,
+senza accettare host estranei o fidarsi degli header inoltrati. Gli indirizzi
+LAN sono riletti quando si consulta lo stato dell'accesso dal browser locale.
+Una scheda già aperta sul vecchio IP richiede il nuovo collegamento.
+
+
 ## La procedura ordinaria
 
 1. Aprire il Compiler sul computer che lo ospita, poi **Impostazioni → Aggiornamenti**.
@@ -64,7 +96,7 @@ backup e dati della prova fallita vengono mantenuti, senza pulizia automatica.
 La 1.5.0 introduce l'aggiornatore per le release successive. Il collaudo usa una
 release futura simulata; non occorre pubblicarla per provarlo. La nuova release
 va pubblicata con UPDATE-MANIFEST.json e ZIP per entrambe le piattaforme.
-[Note di rilascio](RELEASE-1.5.0-IT.md). Pacchetti e guide sono disponibili nella release GitHub 1.5.0.
+[Note di rilascio](RELEASE-1.6.0-IT.md). Pacchetti e guide sono disponibili nella release GitHub 1.6.0.
 
 Prima di aggiornare, salvare o annullare eventuali modifiche a connessioni, modelli,
 chiave API e accesso: non vengono applicate automaticamente. Il programma

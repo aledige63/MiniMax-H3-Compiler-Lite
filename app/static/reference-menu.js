@@ -23,12 +23,13 @@ export function visibleReferenceTokens(tokens, draft) {
     if (candidate.kind === "unit") return draft.active_units.some(u => !u.excluded && String(u.subject) === candidate.id) ? [candidate] : [];
     if (candidate.kind === "dialogue") return draft.dialogues.some(d => d.id === candidate.id) ? [candidate] : [];
     if (candidate.kind === "audio") return (draft.audio_references || []).some(a => a.id === candidate.id && candidate.token === `<Audio ${a.slot}>` && a.media_id && a.confirmed && a.linked_to_h3) ? [candidate] : [];
-    if (candidate.kind === "video") return (draft.videos || []).some(v => v.id === candidate.id && candidate.token === `<Video ${v.slot}>` && (draft.continuity?.mode === "video_reference" && draft.continuity.video_id === v.id || ['camera','subject_motion','camera_and_subject_motion'].includes(v.role) && v.guidance?.enabled) && v.file_exists && v.confirmed && v.linked_to_h3) ? [candidate] : [];
+    if (candidate.kind === "video") return (draft.videos || []).some(v => v.cut_usage!=='exclude' && v.id === candidate.id && candidate.token === `<Video ${v.slot}>` && (draft.continuity?.mode === "video_reference" && draft.continuity.video_id === v.id || ['camera','subject_motion','camera_and_subject_motion'].includes(v.role) && v.guidance?.enabled) && v.file_exists && v.confirmed && v.linked_to_h3) ? [candidate] : [];
     const picture = draft.pictures.find(p => p.id === candidate.id && candidate.token === `<Picture ${p.slot}>`);
     if (!picture || picture.excluded) return [];
     const users = draft.active_units.filter(u => unitPictureIds(u).includes(picture.id));
-    if (users.length && users.every(u=>u.excluded) && !imageGuideRoles.has(picture.role)) return [];
-    const bound = users.some(u=>!u.excluded);
+    const propBound=propPictureIds(draft).has(picture.id)||picture.role==='environment'&&(draft.request||'').includes(`<Picture ${picture.slot}>`);
+    if (users.length && users.every(u=>u.excluded) && !imageGuideRoles.has(picture.role)&&!propBound) return [];
+    const bound = users.some(u=>!u.excluded)||propBound;
     const ready = picture.confirmed && picture.linked_to_h3 && Boolean(picture.description_en?.trim());
     if (picture.role === 'scale_reference') return bound ? [{...candidate,requiresAssociation:false,label:tr`${picture.name||t('Scala')} · Picture ${picture.slot} · riferimento dimensionale`}] : [];
     if (imageGuideRoles.has(picture.role)) return ready && picture.guidance?.enabled ? [{...candidate,requiresAssociation:false,label:tr`${picture.name||t('Guida')} · Picture ${picture.slot} · guida`}] : [];
@@ -59,3 +60,4 @@ export function associatePicture(draft, pictureId, subject, attribute, replaceIn
   }
   unit.confirmed = false;
 }
+import {propPictureIds} from './stage-props.js';

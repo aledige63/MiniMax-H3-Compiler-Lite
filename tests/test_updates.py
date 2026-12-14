@@ -125,7 +125,7 @@ class UpdateApiTests(unittest.TestCase):
         u.source=Source();u.setup_override=lambda path:None;return u
 
     def test_loading_status_does_not_check_network_or_modify_cuts_unmanaged_install_rejected(self):
-        u=self.app.state.updates;u.source=Source();before=self.view()
+        u=self.app.state.updates;u.source=Source();u.current_version='1.5.0';before=self.view()
         value=self.client.get('/api/updates/status').json();self.assertFalse(value['can_install']);self.assertEqual(u.source.calls,[])
         self.assertEqual(self.view(),before)
         with patch('app.updates.target_platform',return_value='windows-x64'):

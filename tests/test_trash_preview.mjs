@@ -102,3 +102,16 @@ test('una nuova finestra non eredita il pulsante disabilitato dall’esportazion
   assert.equal(nodes['dialog-submit'].disabled,false);
   context.closeCurrentDialog();assert.equal(await pending,false);
 });
+
+test('library preview names the reference, protects versions and requires the same explicit confirmation',async()=>{
+  const f=fixture();f.plan.projects=f.plan.scenes=f.plan.cuts=0;f.plan.pictures=1;f.plan.subjects=0;
+  f.plan.labels=['Immagine · Giacca'];
+  const selection={scope:'library_picture',project_id:'project',resource_id:'picture'};
+  const work=f.context.purgeArchive(selection);await flush();
+  assert.match(f.dialogs[1].content.children[0].text,/libreria del progetto/);
+  assert.match(f.dialogs[1].content.children[0].text,/impediscono la cancellazione/);
+  assert.ok(f.dialogs[1].content.children.some(n=>n.text==='Immagine · Giacca'));
+  f.waiting[1](true);await work;
+  assert.deepEqual(f.requests[1].body.selection,selection);
+  assert.equal(f.requests[1].body.confirmation,'ELIMINA');assert.equal(f.requests[1].body.confirmed,true);
+});

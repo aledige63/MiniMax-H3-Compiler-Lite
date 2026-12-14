@@ -46,14 +46,13 @@ class ShotRenderingTests(unittest.TestCase):
         self.assertNotIn("#full", context["request"])
         self.assertNotIn("Sono pronta", json.dumps(context))
         prompt = render(data, self.plan, "shots").prompt
-        self.assertIn("[Shot 1] Use a full shot.", prompt)
-        self.assertIn("[Shot 2] At 00:03.500, the camera cuts to a close-up", prompt)
-        self.assertIn("[Shot 3] At 00:07.000, the camera cuts to a full shot", prompt)
+        self.assertIn("[Shot 1] The camera holds a static, eye-level full shot.", prompt)
+        self.assertIn("[Shot 2] At 00:03.500, the camera cuts to a static, eye-level close-up.", prompt)
+        self.assertIn("[Shot 3] At 00:07.000, the camera cuts to a static, eye-level full shot.", prompt)
         self.assertEqual(prompt.count("<d>[Italian]   Sono pronta!  </d>."), 1)
         self.assertNotIn("{{", prompt)
         self.assertEqual(prompt.count("the camera cuts to"), 2)
-        self.assertEqual(prompt.count("The camera holds a static shot."), 3)
-        self.assertEqual(prompt.count("Use an eye-level angle."), 3)
+        self.assertEqual(prompt.count("static, eye-level"), 3)
         self.assertIn("<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3])", prompt)
 
     def test_invalid_tags_missing_times_and_nonincreasing_or_out_of_range_times(self):
@@ -94,8 +93,8 @@ class ShotRenderingTests(unittest.TestCase):
         self.assertEqual([shot['id'] for shot in context['shot_sequence']], ['s1', 's2', 's3'])
         self.assertTrue(all(shot['has_camera_preset'] for shot in context['shot_sequence']))
         prompt = render(inputs, self.plan, 'explicit-preset').prompt
-        self.assertEqual(prompt.count('Use a full shot.'), 1)
-        self.assertIn('[Shot 2] At 00:03.500, the camera cuts to a close-up.', prompt)
+        self.assertEqual(prompt.count('The camera holds a static, eye-level full shot.'), 1)
+        self.assertIn('[Shot 2] At 00:03.500, the camera cuts to a static, eye-level close-up.', prompt)
 
     def test_explicit_shot_numbers_and_times_are_checked_before_inference(self):
         for request in (

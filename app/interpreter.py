@@ -12,11 +12,12 @@ from urllib.parse import urlparse
 from pydantic import ValidationError
 
 from app.compiler import StructuralError, render
-from app.direction import guide_key, guide_opening
+from app.direction import guide_key, guide_opening, guide_text
 from app.shots import marked_request, shot_cues
 from app.inline_direction import request_segments
 from app.domain import CompileInput, CompileResult, Metrics
 from app.narrative import NarrativePlan, response_schema
+from app.stage_guides import motion_guide_segments, motion_guide_prefix
 from app.voice import voice_phrases, voice_sources, voice_translations
 from app.physical import detail_entries
 from app.scale import scale_entries
@@ -60,6 +61,11 @@ def model_context(data: CompileInput) -> dict:
     if data.pictures is not None:
         context["pictures"] = [{"token": f"<Picture {p.slot}>", "role": p.role,
                                 "description_en": p.description_en} for p in data.active_pictures]
+    from app.stage_guides import adapted_environments, environment_layout_instruction
+    adapted = adapted_environments(data)
+    if adapted:
+        context['stage_environment_layout'] = [dict(picture=f'<Picture {p.slot}>', instruction=environment_layout_instruction(p))
+                                                for p in data.active_pictures if p.id in adapted]
     details = detail_entries(data)
     if details:
         context['physical_details'] = {key: dict(subject=unit.token, operation=detail.operation,
@@ -110,17 +116,54 @@ def model_context(data: CompileInput) -> dict:
             guides.append(dict(id=guide_key(ref,kind), placeholder='{{guide:'+guide_key(ref,kind)+'}}', token=f'<{kind.title()} {ref.slot}>', role=ref.role,
                 mappings=[m.model_dump(exclude_none=True) for m in g.mappings], anchor=g.anchor, at_s=g.at_s,
                 verbatim_prompt_en=g.prompt_en))
+            from app.stage_guides import compact_stage_guide, request_overrides_stage, request_timeline_source
+            request_priority = kind == 'video' and request_overrides_stage(data, ref)
+            compact = compact_stage_guide(data, ref, kind)
+            if compact is not None:
+                guides[-1]['verbatim_prompt_en'] = compact
+                guides[-1]['format'] = 'stage_compact_v2' if kind == 'picture' else 'stage_compact_v4'
+                if kind == 'video' and ref.role in {'subject_motion', 'camera_and_subject_motion'}:
+                    guides[-1]['request_translation'] = ('Required: translate the source request faithfully into action_en at its source position, '
+                        'including motion already present in the guide, hand/foot contacts, gaze, posture and naturalness. '
+                        'A guide_id alone never translates source prose. Compatible body refinements do not redefine initial presence or placement. '
+                        'Preserve guide timing and all camera events. Ask about genuinely incompatible explicit constraints.')
+                    if request_timeline_source(data, ref) is not None:
+                        guides[-1]['request_timeline'] = 'complete_imported_base'
+                        guides[-1]['request_translation'] += (
+                            ' The current request is the complete unchanged imported base, including camera. '
+                            'The program omits only recognized equivalent timed clauses from the guide text. '
+                            'Translate every source instruction once; preserve all action/camera times. '
+                            'Do not reconstruct a second timeline from the video or repeat remaining guide details.')
+                if kind == 'picture':
+                    guides[-1]['opening_authority'] = ('The guide supplies the opening composition and pose. Avoid repeating equivalent opening prose; '
+                        'keep every requested detail absent from the guide, including naturalness, and every change, timing, dialogue and camera event. '
+                        'The renderer puts the proxy exclusions at the end of the shot.')
+            elif g.scene_props:
+                guides[-1]['verbatim_prompt_en'] = guide_text(ref, kind, data)
             if kind == 'video' and ref.role in {'subject_motion', 'camera_and_subject_motion'}:
                 guides[-1]['subject_bindings'] = [dict(subject=f'<Subject {m.subject}>', proxy=m.figure.strip(),
-                    appearance='declared Subject references', motion='this guide',
-                    replacement='in place from the proxy first appearance') for m in g.mappings]
+                    appearance='declared Subject references', motion='compatible unspecified details only' if request_priority else 'this guide',
+                    replacement='as specified by the current request' if request_priority else 'in place from the proxy first appearance') for m in g.mappings]
                 opening = guide_opening(ref)
-                if opening:
+                if request_priority:
+                    guides[-1]['request_priority'] = 'current_request'
+                    guides[-1]['request_translation'] = (
+                        'Translate ALL current request actions, manner, initial state and explicit timing into action_en, '
+                        'in order and at their source position; summary_en alone is insufficient. '
+                        'This request replaces or edits the imported starting text. Do not recover its old action sequence, '
+                        'opening, exit times or final state from the video. The video fills compatible unspecified details only. '
+                        'Keep Subject identities, reference associations and every + Regia choice. '
+                        'If the current request itself contains incompatible explicit constraints, ask for clarification.')
+                elif opening:
                     guides[-1]['opening_en'] = opening
+                    from app.direction import guide_opening_constraints
+                    guides[-1]['opening_constraints'] = guide_opening_constraints(data, ref)
                     guides[-1]['opening_authority'] = (
-                        'guide governs mapped Subject presence, placement and entry timing; do not add another opening '
-                        'for the mapped Subjects in action events. Requested environment/background details and '
-                        'unmapped environment Subjects remain available; summary may faithfully recap the opening.')
+                        'The guide governs mapped Subject initial presence, pose, placement and entry timing. '
+                        'A faithful opening clause from the request is allowed in action_en; its wording alone is not a conflict. '
+                        'Preserve compatible hand/foot contacts, gaze, posture and naturalness. '
+                        'Initial constraints apply at time zero only: a later exit or final out-of-frame state does not make the Subject initially absent. '
+                        'Ask about genuinely incompatible explicit facts. Requested environment/background details and unmapped environment Subjects remain available.')
     if guides: context['direction_guides']=guides
     cues = shot_cues(data.request, data.shot_presets, data.declared_duration_s)
     if cues:
@@ -128,8 +171,18 @@ def model_context(data: CompileInput) -> dict:
         context["shot_sequence"] = [
             dict(id=cue["id"], placeholder="{{shot:" + cue["id"] + "}}",
                  at_s=cue["at_s"], has_camera_preset=cue["preset"] is not None) for cue in cues]
+    prefix = motion_guide_prefix(data)
+    for guide in guides:
+        if guide['id'] in prefix:
+            guide['inserted_by_program'] = True
+            guide['placement'] = 'opening'
     segments = request_segments(data)
     if segments:
+        guide_segments = motion_guide_segments(data)
+        for guide in guides:
+            if guide['id'] in guide_segments:
+                guide['segment_id'] = guide_segments[guide['id']]
+                guide['inserted_by_program'] = True
         for segment in segments:
             for event in segment['events']:
                 if 'camera' in event:
@@ -244,7 +297,8 @@ class OllamaClient:
             except (TypeError, ValueError) as exc:
                 raise OllamaError("unreadable_json") from exc
             try:
-                structured = NarrativePlan.model_validate(parsed)
+                structured = NarrativePlan.model_validate(parsed, context={'request_segments': request_segments(data),
+                    'guide_segments': motion_guide_segments(data), 'guide_prefix': motion_guide_prefix(data)})
             except ValidationError as exc:
                 raise OllamaError("missing_essential_data") from exc
             try:

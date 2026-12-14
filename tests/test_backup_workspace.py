@@ -122,4 +122,63 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.media.read_bytes(), b'original media bytes')
 
 
+class BackupRotationTests(unittest.TestCase):
+    setUp = BackupTests.setUp
+    tearDown = BackupTests.tearDown
+    def make_snapshots(self, count):
+        from scripts.backup_workspace import configure_rotation
+        self.folder = self.root / 'snapshots'; self.folder.mkdir()
+        names = []
+        for n in range(count):
+            name = f'snapshot-{n}'; create(self.project, self.folder / name)
+            path = self.folder / name / 'manifest.json'; value = json.loads(path.read_text())
+            value['created_utc'] = f'2026-12-{n+1:02d}T12:00:00+00:00'; path.write_text(json.dumps(value))
+            names.append(name)
+        configure_rotation(self.project, self.folder, names, pinned=[names[0]], keep=3)
+        return names
+
+    def test_rotation_keeps_checkpoint_and_newest_two_without_touching_unmanaged_archives(self):
+        from scripts.backup_workspace import rotate
+        names = self.make_snapshots(6)
+        historical = self.folder / 'historical'; historical.mkdir(); (historical / 'keep').write_text('history')
+        report = rotate(self.project, self.folder)
+        self.assertEqual(set(report['kept']), {names[0], names[-1], names[-2]})
+        self.assertEqual(set(report['removed']), set(names[1:4]))
+        self.assertEqual((historical / 'keep').read_text(), 'history')
+        self.assertEqual(self.media.read_bytes(), b'original media bytes')
+
+    def test_successful_create_rotates_only_after_new_snapshot_verifies(self):
+        names = self.make_snapshots(3)
+        for n in names[1:]:
+            path = self.folder / n / 'manifest.json'; value = json.loads(path.read_text())
+            value['created_utc'] = '2100-01-01T12:00:00+00:00'; path.write_text(json.dumps(value))
+        report = create(self.project, self.folder / 'newest')
+        self.assertTrue(report['verified'])
+        self.assertFalse((self.folder / names[1]).exists())
+        self.assertTrue((self.folder / names[0]).exists())
+        self.assertTrue(verify(self.folder / 'newest')['verified'])
+
+    def test_corrupt_retained_backup_or_unexpected_candidate_file_prevents_all_deletion(self):
+        from scripts.backup_workspace import rotate
+        names = self.make_snapshots(4)
+        target = self.folder / names[-1] / 'models/weights.bin'; target.write_bytes(b'changed')
+        with self.assertRaises(ValueError): rotate(self.project, self.folder)
+
+        self.assertTrue(all((self.folder / n).exists() for n in names))
+        target.write_bytes(b'local model fixture')
+        (self.folder / names[1] / 'unexpected.txt').write_text('preserve')
+        with self.assertRaises(ValueError): rotate(self.project, self.folder)
+        self.assertTrue(all((self.folder / n).exists() for n in names))
+
+    def test_foreign_project_and_invalid_configuration_cannot_expand_deletion_scope(self):
+        from scripts.backup_workspace import rotate
+        names = self.make_snapshots(4)
+        config_path = self.folder / '.rotation.json'; config = json.loads(config_path.read_text())
+        config['managed'].append('../project'); config_path.write_text(json.dumps(config))
+        with self.assertRaises(ValueError): rotate(self.project, self.folder)
+        self.assertTrue(self.data.exists()); self.assertTrue(all((self.folder / n).exists() for n in names))
+        config['managed'] = names; config['project'] = str(self.root / 'other'); config_path.write_text(json.dumps(config))
+        with self.assertRaises(ValueError): rotate(self.project, self.folder)
+
+
 if __name__ == '__main__':unittest.main()

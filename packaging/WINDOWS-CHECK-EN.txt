@@ -22,7 +22,7 @@ Reuse Python 3.12 if installed. Otherwise consult
 https://www.python.org/downloads/ and install Python 3.12 x64 with pip/launcher.
 
 3. EXTRACTION AND DOCUMENTATION
-Extract completely into a new local folder outside Drive/OneDrive. Open the
+Extract completely into a new local folder outside Drive/cloud sync. Open the
 subfolder containing Avvia.cmd and start.py. Check:
 - LICENSE: MIT and Copyright (c) 2026 aledige;
 - THIRD-PARTY-NOTICES.md: Italiano and English sections;

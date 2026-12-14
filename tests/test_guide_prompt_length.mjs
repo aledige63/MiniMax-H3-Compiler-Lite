@@ -1,3 +1,4 @@
+import {stageProps} from '../app/static/stage-props.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -18,7 +19,7 @@ class Node {
 function render(prompt,kind='video'){
   const ref={slot:1,role:kind==='video'?'camera':'style',guidance:{enabled:true,mappings:[],prompt_en:prompt}};
   const calls={invalidated:0,dirty:0};
-  const context={ref,kind,t,tr,Array,directionOptions,el:(...args)=>new Node(...args),document:{createElement:tag=>new Node(tag)},
+  const context={ref,kind,t,tr,Array,directionOptions,stageProps,draft:{stage_imports:[]},el:(...args)=>new Node(...args),document:{createElement:tag=>new Node(tag)},
     checkbox:()=>new Node('label'),invalidate:()=>calls.invalidated++,markDraft:()=>calls.dirty++,renderTokens(){}};
   const body=vm.runInNewContext(field+controls+';guideControls(ref,kind,invalidate)',context);
   return {ref,calls,input:body.querySelector('textarea'),counter:body.children.find(n=>n.className.includes('guide-prompt-counter'))};

@@ -113,7 +113,7 @@ def run_case(case, model):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default=DEFAULT_TEXT_MODEL)
-    parser.add_argument("--output", type=Path, default=Path("benchmark-runs/m1-http.json"))
+    parser.add_argument("--output", type=Path, default=Path("reports/m1-http.json"))
     args = parser.parse_args()
     fixtures = json.loads(Path("tests/fixtures/m0_cases.json").read_text())
     a01 = fixtures[0]

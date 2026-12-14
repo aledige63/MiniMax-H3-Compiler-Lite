@@ -7,8 +7,8 @@ from uuid import uuid4
 from pydantic import Field, ValidationError, model_validator
 from pydantic_core import PydanticCustomError
 
-from app.direction import CameraDirection, DirectionDTO
-from app.camera_optics import focus_targets, optics_instruction, focus_instruction
+from app.direction import CameraDirection, DirectionDTO, camera_instruction
+from app.camera_optics import focus_targets
 from app.store import StoreError
 
 TAG = re.compile(r"(?<![\w#])#([a-zA-Z][a-zA-Z0-9_]*)\b")
@@ -112,26 +112,16 @@ def timecode(seconds):
 
 
 def shot_instruction(cue, index):
-    camera = cue["preset"].camera.context() if cue['preset'] else {}
-    framing = camera.get("framing")
-    view = ("an " if framing and framing[0].lower() in "aeiou" else "a ") + framing if framing else None
+    camera = cue['preset'].camera if cue['preset'] else None
     if index:
         opening = f'[Shot {index+1}] At {timecode(cue["at_s"])}, '
-        opening += f"the camera cuts to {view}." if view else "the shot changes."
+        instruction = camera_instruction(camera, cut=True) if camera else 'The shot changes.'
+        opening += instruction[0].lower() + instruction[1:]
     else:
         opening = "[Shot 1]"
-        if view:
-            opening += f" Use {view}."
-    instructions = [opening]
-    angle = camera.get("angle")
-    if angle:
-        instructions.append(f'Use {"an" if angle[0].lower() in "aeiou" else "a"} {angle}.')
-    if camera.get("movement"):
-        motion = " ".join(camera[key] for key in ["movement", "amplitude", "speed"] if key in camera)
-        instructions.append(f"The camera {motion}.")
-    if cue['preset']:
-        instructions.extend(filter(None, [optics_instruction(cue['preset'].camera.optics), focus_instruction(cue['preset'].camera.focus)]))
-    return " ".join(instructions) + " "
+        if camera:
+            opening += ' ' + camera_instruction(camera)
+    return opening + ' '
 
 
 class ShotLibraryOperations:

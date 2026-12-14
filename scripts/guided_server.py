@@ -34,6 +34,7 @@ def main():
         parser.error('La porta deve essere fra 1 e 65535.')
     directory = args.data_dir.resolve()
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    startup_pending = os.environ.get('MINIMAX_STARTUP_PENDING') == '1'
     try:
         with workspace_lock(directory):
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
@@ -46,27 +47,38 @@ def main():
                 listener.listen(128)
                 from scripts.serve import network_hosts
                 lan = args.host == '0.0.0.0'
-                hosts = [*network_hosts(), *args.allowed_host] if lan else args.allowed_host
-                app = create_app(data_dir=directory, lan=lan, allowed_hosts=hosts,
-                                 update_root=os.environ.get('MINIMAX_UPDATE_ROOT'),
-                                 startup_token=os.environ.get('MINIMAX_STARTUP_TOKEN'),
-                                 startup_pending=os.environ.get('MINIMAX_STARTUP_PENDING') == '1',
-                                 update_trial=os.environ.get('MINIMAX_TRIAL') == '1')
-                app.state.access.allowed_hosts = hosts
-                server = GuidedServer(uvicorn.Config(app, workers=1, access_log=False, log_level='warning'))
-                def request_restart():
-                    server.update_restart = True
-                    server.should_exit = True
-                app.state.updates.shutdown = request_restart
-                server.update_restart = False
-                server.local_url = f'http://127.0.0.1:{args.port}/'
-                server.open_browser = not args.no_browser
-                server.run(sockets=[listener])
-                if server.update_restart:
-                    from scripts.update_runtime import UPDATE_EXIT
-                    return UPDATE_EXIT
+                # Retain the listener (including Windows exclusive ownership).
+                while True:
+                    hosts = [*network_hosts(), *args.allowed_host] if lan else args.allowed_host
+                    app = create_app(data_dir=directory, lan=lan, allowed_hosts=hosts,
+                                     update_root=os.environ.get('MINIMAX_UPDATE_ROOT'),
+                                     startup_token=os.environ.get('MINIMAX_STARTUP_TOKEN'),
+                                     startup_pending=startup_pending,
+                                     update_trial=os.environ.get('MINIMAX_TRIAL') == '1')
+                    app.state.access.allowed_hosts = hosts
+                    app.state.access.hosts_provider = lambda: sorted(set(network_hosts() + args.allowed_host))
+                    server = GuidedServer(uvicorn.Config(app, workers=1, access_log=False, log_level='warning'))
+                    def request_restart():
+                        server.update_restart = True
+                        server.should_exit = True
+                    app.state.updates.shutdown = request_restart
+                    app.state.server_control.shutdown = lambda: setattr(server, 'should_exit', True)
+                    server.update_restart = False
+                    server.local_url = f'http://127.0.0.1:{args.port}/'
+                    server.open_browser = not args.no_browser
+                    with listener.dup() as runtime_socket:
+                        server.run(sockets=[runtime_socket])
+                    if server.update_restart:
+                        from scripts.update_runtime import UPDATE_EXIT
+                        return UPDATE_EXIT
+                    if app.state.server_control.restarting:
+                        args.no_browser = True
+                        startup_pending = app.state.updates.startup_pending
+                        continue
+                    return 0
     except KeyboardInterrupt:
         print('\nServizio arrestato.', flush=True)
+        return 0
     except WorkspaceInUse:
         parser.exit(1, 'Un servizio usa già questo archivio. Fermalo prima di avviare questa copia.\n')
     except (OSError, ValueError) as error:

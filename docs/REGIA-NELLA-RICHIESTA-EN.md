@@ -3,6 +3,28 @@
 The + Direction popup inserts blue blocks at the cursor with three tabs:
 Shot setup, Lens and rendering, Focus. [Optics and focus](OTTICA-FUOCO-EN.md). Atmosphere remains deferred.
 
+## Camera wording — local change, 10 December 2026
+
+New compilations combine framing, angle and movement into natural prose built
+by the program using only the explicit popup choices. For example:
+`The camera holds a static, eye-level medium shot.` With movement:
+`In a low-angle close-up of <Subject 1>, the camera pushes in with small amplitude
+at slow speed.` Amplitude, speed and target appear only when selected. The
+American shot explicitly retains knees-up framing; Dutch angle and roll remain
+distinct choices.
+
+Shot presets use the same wording while keeping their cuts and times. Direction
+blocks continue the current Shot. Absolute/relative timing, duration, notes
+translated in the single model call, optics, focus and their resets are unchanged.
+There is no implicit static camera, framing or target and no free model rewrite.
+
+Drafts, popup settings and input hashes do not change. Previously saved compiled
+versions and manual text retain their original wording; only a new compilation
+uses the new phrasing. Tests use synthetic examples and temporary archives,
+without compiling real cuts or generating H3 videos. More fluent wording alone
+does not guarantee improved video adherence.
+
+
 ## Workflow
 
 Place the caret in the request and press **+ Direction**, next to **+ Shot**.
@@ -40,8 +62,12 @@ historical hashes. No SQLite migration. New version snapshots retain the
 exact request and settings.
 
 For requests with blocks, the program splits source text at direction blocks
-and existing Shot boundaries. One model call receives ordered `request_segments`
-and returns separate `segment_id` and action/event items.
+and existing Shot boundaries. One model call receives ordered `request_segments`.
+The local fix of 4 December 2026 (not yet published) returns `narrative_parts`
+as a required field for each source span (`r1`, `r2`, …), each containing its own
+action/event array. Nonempty source spans require content. The program inserts
+`segment_id` boundaries in source order; missing text is never filled or moved.
+Historical flat plans remain readable. Requests without blocks keep their flat format.
 Adjacent Shot/direction boundaries share the same segment's ordered `events`;
 all source instructions are retained without artificial empty source spans.
 The renderer checks

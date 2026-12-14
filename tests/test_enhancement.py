@@ -325,8 +325,8 @@ class EnhancementTests(unittest.TestCase):
         validate_plan([dict(action,text='Le labbra si curvano in un sorriso mentre pronuncia la battuta.'),reaction],'alto',raw)
         for text in ['Her mouth moves deliberately, shaping the final syllables.', 'The focus tightens on the expression.']:
             with self.assertRaises(StoreError):validate_plan([dict(action,text=text),reaction],'alto',raw)
-        raw['active_units']=[dict(subject=1,name='Arianna',role='character')]
-        with self.assertRaises(StoreError):validate_plan([dict(action,text='Arianna inclina il capo.'),reaction],'alto',raw)
+        raw['active_units']=[dict(subject=1,name='Alex',role='character')]
+        with self.assertRaises(StoreError):validate_plan([dict(action,text='Alex inclina il capo.'),reaction],'alto',raw)
 
 
     def test_maximum_uses_one_call_with_more_output_space_and_never_uses_thinking_as_text(self):

@@ -10,11 +10,12 @@
       window.location.replace("http://127.0.0.1:8767/");
     }
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=studio-sidebar">
-  <script type="module" src="/static/app.js?v=updater-v1"></script>
+  <link rel="stylesheet" href="/static/style.css?v=compile-failure-v1">
+  <script type="module" src="/static/app.js?v=stage-base-camera-v1"></script>
   <link rel="stylesheet" href="/static/request-enhancement.css?v=1">
-  <link rel="stylesheet" href="/static/studio.css?v=single-description">
-  <link rel="stylesheet" href="/static/appearance.css?v=1">
+  <link rel="stylesheet" href="/static/stage-import.css?v=2">
+  <link rel="stylesheet" href="/static/studio.css?v=compile-failure-v1">
+  <link rel="stylesheet" href="/static/appearance.css?v=compile-failure-v1">
   <link rel="stylesheet" href="/static/request-editor.css?v=camera-optics-focus">
 </head>
 <body class="studio">
@@ -86,7 +87,7 @@
 <div>
 <span class="step" hidden="hidden">03</span><h2>La tua scena</h2>
 </div>
-<div class="request-insert-actions"><button id="enhance-request" type="button" class="button secondary small" disabled>Arricchisci richiesta</button><button id="add-regia" type="button" class="button secondary small" disabled>+ Regia</button><button id="add-shot" class="button secondary small" disabled>+ Shot</button></div>
+<div class="request-insert-actions"><button id="import-stage" type="button" class="button secondary small" disabled>Importa da Stage</button><button id="enhance-request" type="button" class="button secondary small" disabled>Arricchisci richiesta</button><button id="add-regia" type="button" class="button secondary small" disabled>+ Regia</button><button id="add-shot" class="button secondary small" disabled>+ Shot</button></div>
 </div>
           <div class="field"><div id="request" class="request-editor" role="textbox" aria-label="Richiesta" aria-multiline="true" contenteditable="false" aria-disabled="true" data-placeholder="Descrivi lo stato iniziale e le azioni, specificando prima, durante e dopo quando serve."></div></div>
           <div id="mention-menu" class="mention-menu" role="listbox" aria-label="Richiami disponibili" hidden></div>
@@ -96,6 +97,7 @@
 <input id="duration" type="number" min="4" max="15" step="0.5" placeholder="Stima del modello" disabled><span>secondi</span>
 </div></label>
 </div>
+<p id="stage-import-note" class="field-help" hidden></p>
 <details class="request-help"><summary>Richiami e Shot</summary><p class="field-help">Digita # per richiamare Subject, Picture pronte o battute. Per un’immagine «da associare», scegli il Subject e se aggiungere o sostituire una sorgente; poi riconferma le associazioni del Subject.</p>
           <p class="field-help">Usa «+ Shot» per aggiungere un’inquadratura con il suo tempo d’inizio. Puoi scegliere un’inquadratura salvata oppure descriverla nel testo. Modifica poi i marcatori nella richiesta, per esempio «[Shot 2] At 00:03.500,». Le inquadrature salvate restano richiamabili anche con #tag.</p>
           </details><details id="notice" class="notice" role="status" aria-live="polite"><summary><strong id="notice-title">Caricamento del cut</strong></summary><span id="notice-body">Recupero la bozza salvata su questo Mac.</span><ul id="notice-issues" hidden></ul></details>
@@ -240,6 +242,9 @@
 <h3>Accesso · unico account</h3>
 <p id="password-policy" class="field-help"></p>
 <p id="access-urls" class="field-help"></p>
+<button id="server-restart" class="button secondary small" type="button" disabled>Riavvia Compiler</button>
+<p id="restart-help" class="field-help"></p>
+<p id="restart-status" class="field-help error" role="status" aria-live="polite"></p>
 <label class="checkbox-field"><input id="access-enabled" type="checkbox"> Proteggi il compilatore con una password</label>
 <label id="initial-password-wrap" class="field" hidden><span>Password iniziale dell’installazione LAN</span><input id="initial-password" type="text" readonly autocomplete="off"></label>
 <label class="field"><span>Password attuale</span><input id="current-password" type="password" autocomplete="current-password" maxlength="256"></label>
@@ -270,6 +275,10 @@
 <span id="proposal-badge" class="tag">Da compilare</span>
 </div>
           <p id="proposal-meta" class="output-meta">Il prompt comparirà qui, in sei sezioni.</p>
+          <div id="proposal-failure" class="proposal-failure" role="alert" aria-atomic="true" hidden>
+            <strong id="proposal-failure-title"></strong>
+            <span id="proposal-failure-body"></span>
+          </div>
             <div class="proposal-scroll" aria-label="Contenuto della proposta" tabindex="0">
 <div id="proposal-empty" class="empty-proposal">
 <span aria-hidden="true">⌁</span><h3>Spazio alla tua scena.</h3>
@@ -317,6 +326,7 @@
 </form></dialog>
   <footer class="studio-footer"><p id="action-feedback" class="action-feedback" role="status" aria-live="polite"></p>
       <span>MiniMax H3 · Compiler Lite</span><span>Ollama / OpenAI</span></footer>
+<dialog id="restart-progress" aria-labelledby="restart-progress-title"><h2 id="restart-progress-title">Riavvio del Compiler</h2><p id="restart-progress-text" role="status" aria-live="polite"></p><button id="restart-reconnect" class="button secondary" type="button" hidden>Riprova collegamento</button><button id="restart-close" class="button secondary" type="button" hidden>Chiudi</button></dialog>
 <dialog id="update-progress" aria-labelledby="update-progress-title"><h2 id="update-progress-title">Aggiornamento del Compiler</h2><p id="update-progress-text" role="status" aria-live="polite"></p><button id="update-reconnect" class="button secondary" type="button" hidden>Riprova collegamento</button></dialog>
 </body>
 </html>

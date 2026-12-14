@@ -141,7 +141,7 @@ test('annullare il nome non crea riferimenti né salva le modifiche locali', asy
 
 test('un nome scelto per un cut non crea il riferimento in un altro cut', async () => {
   const context = savedItemFixture();
-  context.askReferenceName = async () => { context.workspace = {...context.workspace, id:'other-cut'}; return 'Arianna'; };
+  context.askReferenceName = async () => { context.workspace = {...context.workspace, id:'other-cut'}; return 'Alex'; };
   await context.addItem('unit');
   assert.equal(context.sentBody, undefined);
 });

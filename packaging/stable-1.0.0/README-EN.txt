@@ -19,7 +19,7 @@ GitHub publication is separate and has not been performed. Linux is excluded.
 Requirements: Windows 11 x64 and Python 3.12 x64 with the py launcher installed.
 Python: https://www.python.org/downloads/windows/
 Extract the ZIP completely into a NEW writable local folder outside Drive,
-OneDrive or other synchronized folders. Do not overwrite your old installation.
+cloud sync or other synchronized folders. Do not overwrite your old installation.
 Double-click Avvia.cmd to start with the default archive, or use the commands
 in WINDOWS-CHECK-EN.txt to choose a restored test archive first.
 Keep the command window open; stop with Ctrl+C and wait for shutdown.

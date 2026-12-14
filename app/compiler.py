@@ -3,13 +3,13 @@ import re
 from collections import Counter
 
 from app.domain import CompileInput, CompileResult, Interpretation, definition_picture
-from app.direction import CAMERA_EVENT, GUIDE_EVENT, camera_instruction, guide_key, guide_text, guide_opening, subject_motion_bindings
+from app.direction import CAMERA_EVENT, GUIDE_EVENT, camera_instruction, guide_key, guide_text, guide_opening, subject_motion_bindings, guide_opening_constraints, opening_facts
 from app.shots import SHOT_EVENT, TAG, shot_cues, shot_instruction
 from app.voice import dialogue_voice_sources, voice_direction, voice_phrases, voice_sources, voice_translations
 from app.physical import detail_entries, detail_key, detail_phrase
 from app.scale import scale_entries, scale_phrase, numeric_values, SCALE_RETENTION
 from app.inline_direction import expand_request_segments, request_segments, focus_duration_exceeds
-from app.camera_notes import camera_note_entries
+from app.camera_notes import camera_note_entries, camera_note_constraints
 
 SECTIONS = ("subject_definitions", "summary", "retention_analysis",
             "detailed_description", "overall_soundscape", "non_diegetic_music")
@@ -35,24 +35,57 @@ class StructuralError(ValueError):
     pass
 
 
-def restates_guide_opening(data, text):
-    """Riconosce azioni d'apertura esplicite su un Subject mappato, non lo scenario.
+SUMMARY_GUIDE_ID = re.compile(r'(?<![\w<])(?:video|picture)_[1-9][0-9]*(?![\w>]|\.[\w])', re.IGNORECASE)
 
-    È un controllo strutturale limitato, non una verifica semantica: non deduce
-    Subject da pronomi o riferimenti indiretti e non si applica al summary.
+
+def canonical_guide_summary(text, labels):
+    """Resolve only the finite active-guide ID -> H3 token mapping.
+
+    No names, source instructions, actions or unknown references are inferred.
+    File names and substrings of larger identifiers are not guide-ID labels.
     """
-    subjects = {f'<Subject {subject}>' for subject, bindings in subject_motion_bindings(data).items()
-                if any(guide_opening(reference) for reference, _ in bindings)}
-    if not subjects:
-        return False
-    # Scritte visibili citate sono dati, non istruzioni sull'apertura.
+    def label(match):
+        token = labels.get(match[0].lower())
+        if token is None:
+            raise StructuralError('Summary: il modello ha usato un identificatore interno di una guida non disponibile. Ricompila usando i riferimenti attivi.')
+        return token
+    return SUMMARY_GUIDE_ID.sub(label, text)
+
+
+def guide_opening_conflicts(data, text):
+    """Reject provable initial-state conflicts, never an opening phrase alone.
+
+    Unknown wording is left to the model's clarification policy. These checks
+    cannot certify every spatial claim or translation. Output prose is intact.
+    """
+    # Later explicit Shots have their own openings. A guide event itself is
+    # not a time advance; a conflicting opening after it is still checked.
+    shots = list(SHOT_EVENT.finditer(text))
+    if len(shots)>1: text=text[:shots[1].start()]
     prose = re.sub(r'''"[^"]*"|“[^”]*”|(?<!\w)'[^']*'(?!\w)|‘[^’]*’''', '', text)
+    states = {}
+    for ref in data.active_video_guides:
+        for token, facts in guide_opening_constraints(data, ref).items(): states.setdefault(token, []).append(facts)
+    labels = {'presence':'presenza in campo', 'pose':'posa', 'position':'posizione nel frame',
+              'support':'appoggio', 'orientation':'orientamento', 'environment':'ambiente'}
+    errors = []
     for sentence in re.split(r'(?<=[.!?])\s+', prose):
         for opening in OPENING_STATEMENT.finditer(sentence):
-            target = OPENING_SUBJECT.match(sentence[opening.end():])
-            if target and target['subject'] in subjects:
-                return True
-    return False
+            tail=sentence[opening.end():]; target=OPENING_SUBJECT.match(tail)
+            if not target or target['subject'] not in states: continue
+            claim=tail[target.end():].split(';',1)[0]
+            body=claim
+            for unit in data.active_units:
+                if unit.role=='environment': body=body.replace(unit.token,'the environment')
+            body=body.split('<Subject ',1)[0]
+            actual=opening_facts(body)
+            environments=re.findall(r'\bon (?:the |a |an )?(?:sofa|couch|chair|armrest|bed|bench|stool|floor)[^<>.!?;]*?\b(?:in|of)\s+(<(?:Subject|Picture) [1-9][0-9]*>)',claim)
+            if environments: actual['environment']=environments[0]
+            for expected in states[target['subject']]:
+                for key in actual.keys() & expected.keys():
+                    if actual[key] != expected[key]:
+                        errors.append(f"{target['subject']}: {labels[key]} incompatibile con l’apertura dichiarata della guida.")
+    return list(dict.fromkeys(errors))
 
 
 def speech_copy_instruction(audio):
@@ -74,6 +107,8 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
                              interpretation=plan, issues=[plan.question])
     narrative = plan.narrative_en
     assert narrative is not None
+    from app.stage_guides import validate_motion_request
+    validate_motion_request(data, narrative, StructuralError)
     notes = camera_note_entries(data)
     translated_notes = plan.camera_notes_en or {}
     missing_notes = [key for key in notes if not translated_notes.get(key, '').strip().strip('.')]
@@ -82,6 +117,9 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
             + '). Le note sono obbligatorie. Ricompila il prompt.')
     if set(translated_notes) - set(notes):
         raise StructuralError('Il modello ha aggiunto note di regia non richieste. Ricompila il prompt.')
+    if any(translated_notes.get(key) != text for key, text in camera_note_constraints(data).items()):
+        raise StructuralError('La traduzione del limite nelle note di regia non rispetta la formulazione richiesta. '
+                              'Non aggiungere movimenti camera non selezionati. Ricompila il prompt.')
     known_notes = {u.token for u in data.active_units} | {f'<Picture {p.slot}>' for p in data.active_pictures}
     known_notes |= {a.token for a in data.audio_references} | {v.token for v in data.active_videos}
     for key, text in translated_notes.items():
@@ -196,9 +234,9 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         if prefix and prefix[-1] not in '.!?' and not prefix.endswith('}}'):
             raise StructuralError('Il segnaposto della guida deve essere una frase completa, non parte di una proposizione.')
     without_events = PLACEHOLDER.sub("", CAMERA_EVENT.sub('', GUIDE_EVENT.sub('', SHOT_EVENT.sub('', narrative))))
-    if restates_guide_opening(data, without_events):
-        raise StructuralError('Il modello ha aggiunto una seconda apertura per i Subject già regolati dalla guida Video. '
-            'L’apertura dichiarata nella guida deve restare l’unica. Ricompila il prompt.')
+    opening_errors = guide_opening_conflicts(data, narrative)
+    if opening_errors:
+        raise StructuralError('\n'.join(opening_errors + ['Ricompila o chiarisci le istruzioni incompatibili, senza cambiare i vincoli della guida.']))
     if "{{" in without_events or "}}" in without_events:
         raise StructuralError("Segnaposto non valido.")
     known = {u.token for u in data.active_units}
@@ -289,6 +327,12 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         if any(re.search(rf'(?<!\w){re.escape(u.name)}(?!\w)',summary_text,re.IGNORECASE)
                for u in data.active_units if u.role == 'character'):
             raise StructuralError('Summary: il modello ha usato il nome del personaggio invece del token Subject.')
+        canonical_summary = canonical_guide_summary(summary_text,
+            {key: f'<{kind.title()} {ref.slot}>' for key, (ref, kind) in guides.items()})
+        if len(canonical_summary) > 700:
+            raise StructuralError('Summary: il riassunto supera il limite di lunghezza dopo l’inserimento dei token guida. Ricompila con un riassunto più breve.')
+        if canonical_summary != summary_text:
+            plan = plan.model_copy(update={'summary_en': canonical_summary})
 
     speakers: dict[int | str, int] = {}
     translated_tones = plan.voice_tones_en or {}
@@ -361,7 +405,22 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
     narrative = DIALOGUE_EVENT.sub(speech, narrative)
     narrative = CAMERA_EVENT.sub(lambda match: ' '.join(phrase for phrase in
         [camera_instruction(camera), translated_notes.get('main', '')] if phrase), narrative)
-    narrative = GUIDE_EVENT.sub(lambda match:guide_text(*guides[match[1]]),narrative)
+    # Stage images follow the tested order: opening/layout, action, exclusions.
+    # Expand right-to-left so source event offsets and shot boundaries stay stable.
+    from app.stage_guides import compact_stage_guide, merge_opening_pose
+    stage_endings = {}
+    for event in reversed(list(GUIDE_EVENT.finditer(narrative))):
+        reference, kind = guides[event[1]]
+        compact = compact_stage_guide(data, reference, kind) if kind == 'picture' else None
+        if compact:
+            body, ending = compact.rsplit('\n\n', 1)
+            following = narrative[event.end():]
+            body, following = merge_opening_pose(data, reference, body, following)
+            shot_index = len(SHOT_EVENT.findall(narrative[:event.start()])) - 1 if cues else 0
+            stage_endings.setdefault(shot_index, []).append((event.start(), ending))
+            narrative = narrative[:event.start()] + '\n\n' + body + '\n\n' + following.lstrip()
+        else:
+            narrative = narrative[:event.start()] + guide_text(reference, kind, data=data) + narrative[event.end():]
     continuation=next((v for v in data.active_videos if v.id==data.continuity.video_id),None)
     if continuation:
         instruction = f"The video continues from {continuation.token}. "
@@ -371,6 +430,11 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         narrative[event.end():shot_events[index+1].start() if index+1 < len(shot_events) else len(narrative)]
         for index, event in enumerate(shot_events)
     ] if cues else [narrative]
+    if stage_endings:
+        for index, endings in stage_endings.items():
+            unique = dict.fromkeys(ending for _, ending in sorted(endings))
+            shot_contents[index] = shot_contents[index].strip() + '\n\n' + ' '.join(unique)
+        narrative = '\n\n'.join(event[0] + text for event, text in zip(shot_events, shot_contents)) if cues else shot_contents[0]
 
     def appearances(token):
         labels = [f"[Shot {index+1}]" for index, text in enumerate(shot_contents) if token in text]
@@ -381,6 +445,8 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
             + (translated_notes[match[1]] + ' ' if match[1] in translated_notes else ''), narrative
     ) if cues else "[Shot 1] " + narrative
     definitions, retention = [], []
+    from app.stage_guides import adapted_environments, environment_layout_instruction, compact_motion_guide, human_motion_subjects
+    adapted = adapted_environments(data)
     motion_bindings = subject_motion_bindings(data)
     for u in data.active_units:
         description = data.description_for(u).rstrip('.')
@@ -424,26 +490,63 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
             retention.append(f"{u.token} (appears in {location}): {marker} - {scope}; " + '; '.join(phrases) + '.')
         else:
             retention.append(f"{u.token} (appears in {location}): fully_preserved - supplied {' and '.join(attrs)}.")
+        layout_pictures = [data.picture_for(s) for s in picture_sources if s.attribute == 'environment' and s.picture_id in adapted]
+        if layout_pictures:
+            definitions[-1] += ' ' + ' '.join(environment_layout_instruction(p) for p in layout_pictures)
+            # Keep unrelated retained attributes and physical changes explicit.
+            retention[-1] = retention[-1].replace('fully_preserved', 'partially_preserved', 1)
+            retention[-1] += ' Environment design, furnishings, materials and lighting are retained; placement and perspective adapt to the Stage guide.'
         if u.scale:
             phrase = scale_phrase(data, u, translated_scales[f's{u.subject}'])
             definitions[-1] += ' Declared ' + phrase + '.'
             retention[-1] += ' Preserve ' + phrase + '. ' + SCALE_RETENTION
         for reference, mapping in motion_bindings.get(u.subject, []):
             proxy = mapping.figure.strip()
-            definitions[-1] += (f' The position, orientation and motion of {u.token} follow the "{proxy}" proxy in {reference.token}; '
-                'its appearance comes from the Subject references defined above.')
-            retention[-1] += f' Placement, orientation and motion follow the "{proxy}" proxy in {reference.token}.'
+            from app.stage_guides import compact_motion_guide, request_overrides_stage
+            if request_overrides_stage(data, reference):
+                definitions[-1] += f' The current request governs actions, initial state and explicit timing; the mapped proxy in {reference.token} supplies compatible motion details only.'
+            elif compact_motion_guide(data, reference):
+                definitions[-1] += f' Placement and overall motion follow the mapped proxy in {reference.token}.'
+                retention[-1] += f' Guide placement, orientation, path and timing from {reference.token}.'
+            else:
+                definitions[-1] += (f' The position, orientation and motion of {u.token} follow the "{proxy}" proxy in {reference.token}; '
+                    'its appearance comes from the Subject references defined above.')
+                retention[-1] += f' Placement, orientation and motion follow the "{proxy}" proxy in {reference.token}.'
     for video in data.active_videos:
         role={'continuation':'video-continuation source','camera':'camera-movement guide','subject_motion':'Subject-motion guide','camera_and_subject_motion':'combined camera and Subject-motion guide'}[video.role]
         definitions.append(f"{video.token} is {video.description_en}, used as the {role} ({video.duration_s:g}s).")
-        scope='declared continuation relationship; its audio is not reused' if video.role=='continuation' else 'only the declared guide role and mapped motion; no appearance, background or audio transfer'
-        retention.append(f"{video.token} ({'continuation source' if video.role=='continuation' else role}): fully_preserved - {scope}.")
+        scope='declared continuation relationship; its audio is not reused' if video.role=='continuation' else 'only the declared guide role and mapped motion; no appearance, background, floor grid or audio transfer'
+        from app.stage_guides import request_overrides_stage
+        if request_overrides_stage(data, video):
+            retention.append(f'{video.token} ({role}): weak_reference - compatible camera and mapped motion details only, subordinate to the current request and + Regia. No appearance, background, floor grid or audio transfer.')
+        elif compact_motion_guide(data, video) and human_motion_subjects(data, video):
+            retained = 'camera viewpoint, framing and lens perspective; ' if video.role == 'camera_and_subject_motion' else ''
+            retention.append(f'{video.token} ({role}): fully_preserved - {retained}mapped placement, orientation, overall path, action order and timing. No appearance, background, floor grid or audio transfer.')
+            targets = ', '.join(f'<Subject {n}>' for n in sorted(human_motion_subjects(data, video)))
+            retention.append(f'{video.token}: weak_reference for proxy joint angles and transition mechanics of {targets}; reconstruct natural human balance and support contacts, preserving explicit poses and user direction.')
+        else:
+            retention.append(f"{video.token} ({'continuation source' if video.role=='continuation' else role}): fully_preserved - {scope}.")
+    bound_pictures = {s.picture_id for unit in data.active_units for s in unit.sources}
+    for picture in data.active_pictures:
+        if picture.role == 'environment' and picture.id not in bound_pictures:
+            definitions.append(f'<Picture {picture.slot}> supplies the scene environment: {picture.description_en.rstrip(".")}.')
+            if picture.id in adapted:
+                definitions[-1] += ' ' + environment_layout_instruction(picture)
+                retention.append(f'<Picture {picture.slot}> (scene environment): partially_preserved - environment design, furnishings, materials and lighting; placement and perspective adapt to the Stage guide.')
+            else:
+                retention.append(f'<Picture {picture.slot}> (scene environment): fully_preserved - the referenced environment and its existing props.')
     for picture in data.active_picture_guides:
         role=picture.role.replace('_',' ')
-        definitions.append(f'<Picture {picture.slot}> is the {role} guide: {picture.description_en.rstrip(".")}.')
+        from app.stage_guides import compact_stage_guide
+        compact = compact_stage_guide(data, picture, 'picture')
+        if compact:
+            definitions.append(f'<Picture {picture.slot}> supplies only the {role} layout; Subject appearance and environment come from their declared references.')
+        else:
+            definitions.append(f'<Picture {picture.slot}> is the {role} guide: {picture.description_en.rstrip(".")}.')
         marker='weak_reference' if picture.role in {'style','composition_previz'} else 'fully_preserved'
         location = appearances(f"<Picture {picture.slot}>") if cues else "[Shot 1]"
-        retention.append(f'<Picture {picture.slot}> ({location} {role}): {marker} - the declared guide role and mapping.')
+        scope = 'viewpoint and spatial mapping only; no proxy appearance transfer' if compact else 'the declared guide role and mapping'
+        retention.append(f'<Picture {picture.slot}> ({location} {role}): {marker} - {scope}.')
     measured_end = max((a.offset_s + a.useful_duration_s for a in data.audio_references if a.role != "voice"), default=0)
     duration = data.declared_duration_s if data.declared_duration_s is not None else max(plan.estimated_duration_s, measured_end)
     duration_origin = "declared" if data.declared_duration_s is not None else "measured" if measured_end >= plan.estimated_duration_s else "estimated"

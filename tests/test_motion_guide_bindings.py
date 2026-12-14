@@ -67,14 +67,14 @@ class MotionGuideTests(unittest.TestCase):
         self.assertEqual(guide['opening_en'], GUIDE.splitlines()[0].split(': ',1)[1])
         self.assertEqual([m['subject'] for m in guide['subject_bindings']], ['<Subject 5>','<Subject 8>'])
         self.assertEqual([m['proxy'] for m in guide['subject_bindings']], ['red mannequin','white box'])
-        self.assertIn('do not add another opening', guide['opening_authority'])
+        self.assertIn('wording alone is not a conflict', guide['opening_authority'])
 
-    def test_second_opening_is_rejected_even_when_appended_after_the_entire_guide(self):
+    def test_conflicting_initial_presence_and_position_are_rejected_after_the_guide(self):
         data = CompileInput.model_validate(guided_input())
         for opening in ['The scene opens with <Subject 5> walking on the sidewalk.',
                         'At the opening, <Subject 5> walks toward <Subject 8>.',
-                        'The first frame shows <Subject 8> arriving in the distance.']:
-            with self.subTest(opening=opening), self.assertRaisesRegex(StructuralError, 'seconda apertura'):
+                        'The first frame shows <Subject 8> on the right.']:
+            with self.subTest(opening=opening), self.assertRaisesRegex(StructuralError, 'incompatibile'):
                 render(data, plan('{{guide:video_3}} '+opening), 'bad')
 
     def test_environment_and_faithful_summary_do_not_redefine_mapped_opening(self):
@@ -182,7 +182,7 @@ class MotionGuideTests(unittest.TestCase):
                 raw = guided_input(); video = raw['videos'][0]
                 if mode=='camera':
                     video['role']='camera';video['guidance']['mappings']=[]
-                elif mode=='disabled': video['guidance']['enabled']=False
+                elif mode=='disabled': video['guidance']['enabled']=False;video['cut_usage']='exclude'
                 else: video['guidance']['prompt_en']='Follow the declared trajectory.'
                 data = CompileInput.model_validate(raw)
                 narrative = ('{{guide:video_3}} ' if mode!='disabled' else '')+'The scene opens with <Subject 5> waiting.'

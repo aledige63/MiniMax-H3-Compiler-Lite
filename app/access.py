@@ -30,6 +30,7 @@ class Access:
         self.bootstrap = repository.directory / 'first-access.txt'
         self.lan = lan
         self.allowed_hosts = []
+        self.hosts_provider = None
         self.lock = threading.RLock()
         self.failures = {}
         with closing(repository.connect()) as db:
@@ -78,19 +79,22 @@ class Access:
             return db.execute('SELECT * FROM sessions WHERE token_hash=? AND expires>?',
                               (hashlib.sha256(token.encode()).hexdigest(), time.time())).fetchone()
 
-    def status(self, request):
+    def status(self, request, *, include_urls=True):
         session = self.session(request)
         local = loopback(request)
         config = self.configuration()
         required = self.enabled() and (config.get('protect_all', False) or self.lan and not local)
+        hosts = self.allowed_hosts
+        if include_urls and local and self.lan and self.hosts_provider:
+            hosts = self.hosts_provider()
         return {'local': local, 'configured': self.configured(), 'lan_enabled': self.lan,
                 'enabled': self.enabled(), 'protect_all': config.get('protect_all', False),
-                'lan_urls': [f'http://{host}:{request.url.port or 80}/' for host in self.allowed_hosts] if local and self.lan else [],
+                'lan_urls': [f'http://{host}:{request.url.port or 80}/' for host in hosts] if include_urls and local and self.lan else [],
                 'authenticated': bool(session) or not required, 'authentication_required': required,
                 'csrf': session['csrf'] if session else None}
 
     def authorize(self, request):
-        if not self.status(request)['authentication_required']:
+        if not self.status(request, include_urls=False)['authentication_required']:
             return
         session = self.session(request)
         if session is None:

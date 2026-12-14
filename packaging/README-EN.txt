@@ -7,7 +7,7 @@ Italiano: apri LEGGIMI.txt.
 Download the ZIP for your computer and extract it completely into a writable
 local folder, for example a MiniMax folder in your user directory. Do not run
 the application inside the ZIP. Keep code and working data outside folders
-synchronized by Drive, OneDrive or iCloud.
+synchronized by Drive, cloud sync or cloud sync.
 
 Install 64-bit Python 3.12 separately:
 https://www.python.org/downloads/

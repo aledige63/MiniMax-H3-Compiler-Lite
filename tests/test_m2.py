@@ -458,7 +458,7 @@ class AccessTests(unittest.TestCase):
         self.access.set_password(self.password)
         self.fake = FakeOllama()
         self.app = create_app(self.temp.name, self.fake, lan=True, allowed_hosts=['mac.local'])
-        self.client = TestClient(self.app, base_url='http://mac.local:8767', client=('192.168.1.40', 5000))
+        self.client = TestClient(self.app, base_url='http://mac.local:8767', client=('203.0.113.40', 5000))
         self.client.__enter__()
 
     def tearDown(self):

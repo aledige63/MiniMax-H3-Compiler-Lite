@@ -53,14 +53,24 @@ def main():
                 except OSError:
                     parser.exit(1, f'Porta {args.port} non disponibile; scegliere un’altra porta.\n')
                 listener.listen(128)
-                hosts = [*network_hosts(), *args.allowed_host] if lan else args.allowed_host
-                app = create_app(data_dir=directory, lan=lan, allowed_hosts=hosts)
-                app.state.access.allowed_hosts = hosts
-                config = uvicorn.Config(app, host=args.host, port=args.port, workers=1, access_log=False, log_level='warning')
-                try:
-                    uvicorn.Server(config).run(sockets=[listener])
-                except KeyboardInterrupt:
-                    pass
+                # Retain ownership of archive and port across orderly restarts.
+                # Uvicorn closes only the duplicate supplied to each instance.
+                while True:
+                    hosts = [*network_hosts(), *args.allowed_host] if lan else args.allowed_host
+                    app = create_app(data_dir=directory, lan=lan, allowed_hosts=hosts)
+                    app.state.access.allowed_hosts = hosts
+                    app.state.access.hosts_provider = lambda: sorted(set(network_hosts() + args.allowed_host))
+                    config = uvicorn.Config(app, host=args.host, port=args.port, workers=1, access_log=False, log_level='warning')
+                    try:
+                        server = uvicorn.Server(config)
+                        app.state.server_control.shutdown = lambda: setattr(server, 'should_exit', True)
+                        with listener.dup() as runtime_socket:
+                            server.run(sockets=[runtime_socket])
+                        if app.state.server_control.restarting:
+                            continue
+                        return 0
+                    except KeyboardInterrupt:
+                        return 0
     except WorkspaceInUse:
         parser.exit(1, 'Un servizio usa già questo archivio. Fermarlo prima di riavviare.\n')
 

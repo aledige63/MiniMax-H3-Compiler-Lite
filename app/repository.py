@@ -369,6 +369,7 @@ class Repository(LibraryOperations, ShotLibraryOperations, SubjectOperations, Ar
             if row: result['audio:' + audio['id']] = dict(row) | {'kind': 'audio'}
         continuity = data.get('continuity') or {}
         for video in data.get('videos', []):
+            if video.get('cut_usage') == 'exclude': continue
             if video.get('id') != continuity.get('video_id') and not (video.get('guidance') or {}).get('enabled'): continue
             row = db.execute('SELECT id,sha256 FROM video_media WHERE id=?', (video.get('media_id'),)).fetchone()
             if row: result['video:' + video['id']] = dict(row) | {'kind': 'video'}
@@ -610,6 +611,8 @@ class Repository(LibraryOperations, ShotLibraryOperations, SubjectOperations, Ar
         return super()._job_view(state, {k: v for k, v in job.items() if k not in {'media_snapshot','unit_snapshot'}})
 
     def _registered(self, state, data):
+        if data.get('stage_imports', []) != state['draft_input'].get('stage_imports', []):
+            raise StoreError('stage_provenance', 'La provenienza Stage non si modifica salvando la bozza. Usa l’importatore.', 422)
         super()._registered(state, data)
         self._check_continuity_links(self._transaction_db, state, data)
         for unit in data.get('active_units', []):
@@ -966,8 +969,8 @@ class Repository(LibraryOperations, ShotLibraryOperations, SubjectOperations, Ar
                               for s in u.get('sources', []) if isinstance(s, dict)] for u in value.get('active_units', [])},
                     physical_details={u['subject']: self._unit_data(u)['physical_details'] for u in value.get('active_units', []) if u.get('physical_details')},
                     scales={u['subject']: u['scale'] for u in value.get('active_units', []) if u.get('scale')},
-                    videos={v['slot']: v['id'] for v in value.get('videos', []) if v['id'] == continuity.get('video_id') or (v.get('guidance') or {}).get('enabled')},
-                    guides={f'{kind}:{ref["id"]}':{'role':ref['role'],'usage':ref['guidance']} for kind in ['pictures','videos'] for ref in value.get(kind,[]) if (ref.get('guidance') or {}).get('enabled')},
+                    videos={v['slot']: v['id'] for v in value.get('videos', []) if v.get('cut_usage')!='exclude' and (v['id'] == continuity.get('video_id') or (v.get('guidance') or {}).get('enabled'))},
+                    guides={f'{kind}:{ref["id"]}':{'role':ref['role'],'usage':ref['guidance']} for kind in ['pictures','videos'] for ref in value.get(kind,[]) if ref.get('cut_usage')!='exclude' and (ref.get('guidance') or {}).get('enabled')},
                     context={k: continuity.get(k) for k in ['mode','previous_cut_id','previous_version_id','external_source','context_media_id','context_media_kind']})
             changed = bindings(snapshot) != bindings(state['draft_input'])
             identities = self._version_subject_ids(db, version['id'])

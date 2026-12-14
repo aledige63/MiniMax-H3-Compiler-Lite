@@ -1100,6 +1100,15 @@
           },
           "title": "Camera Blocks",
           "type": "array"
+        },
+        "stage_imports": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "maxItems": 128,
+          "title": "Stage Imports",
+          "type": "array"
         }
       },
       "required": [
@@ -2688,6 +2697,14 @@
           "default": false,
           "title": "Continuity Checked",
           "type": "boolean"
+        },
+        "scene_props": {
+          "items": {
+            "$ref": "#/$defs/SceneProp"
+          },
+          "maxItems": 64,
+          "title": "Scene Props",
+          "type": "array"
         }
       },
       "title": "GuideUsage",
@@ -4040,7 +4057,9 @@
             "trash",
             "cut",
             "scene",
-            "project"
+            "project",
+            "library_picture",
+            "library_unit"
           ],
           "title": "Scope",
           "type": "string"
@@ -4057,6 +4076,19 @@
           ],
           "default": null,
           "title": "Resource Id"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Id"
         }
       },
       "title": "PurgeSelection",
@@ -4075,6 +4107,33 @@
         "segment_id"
       ],
       "title": "RequestSegmentPart",
+      "type": "object"
+    },
+    "RestartCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "command_id": {
+          "format": "uuid",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "instance_id": {
+          "format": "uuid",
+          "title": "Instance Id",
+          "type": "string"
+        },
+        "confirmed": {
+          "const": true,
+          "title": "Confirmed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command_id",
+        "instance_id",
+        "confirmed"
+      ],
+      "title": "RestartCommand",
       "type": "object"
     },
     "ReuseCommand": {
@@ -4227,6 +4286,71 @@
       "title": "ScaleTranslation",
       "type": "object"
     },
+    "SceneProp": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "shape": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Shape",
+          "type": "string"
+        },
+        "relation": {
+          "enum": [
+            "existing",
+            "additional",
+            "no_environment_reference"
+          ],
+          "title": "Relation",
+          "type": "string"
+        },
+        "source_picture_id": {
+          "anyOf": [
+            {
+              "maxLength": 36,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Picture Id"
+        },
+        "locator_en": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Locator En",
+          "type": "string"
+        },
+        "environment_layout": {
+          "anyOf": [
+            {
+              "const": "adapt_to_stage",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment Layout"
+        }
+      },
+      "required": [
+        "name",
+        "shape",
+        "relation"
+      ],
+      "title": "SceneProp",
+      "type": "object"
+    },
     "SceneView": {
       "additionalProperties": false,
       "properties": {
@@ -4362,6 +4486,453 @@
         "attribute"
       ],
       "title": "Source",
+      "type": "object"
+    },
+    "StageApplyCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 0,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        },
+        "mappings": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Mappings",
+          "type": "object"
+        },
+        "guides": {
+          "items": {
+            "$ref": "#/$defs/StageGuideChoice"
+          },
+          "maxItems": 12,
+          "title": "Guides",
+          "type": "array"
+        },
+        "scene_objects": {
+          "additionalProperties": {
+            "$ref": "#/$defs/StageObjectChoice"
+          },
+          "title": "Scene Objects",
+          "type": "object"
+        },
+        "use_duration": {
+          "default": false,
+          "title": "Use Duration",
+          "type": "boolean"
+        },
+        "replace_previous": {
+          "default": false,
+          "title": "Replace Previous",
+          "type": "boolean"
+        },
+        "replace_edited": {
+          "default": false,
+          "title": "Replace Edited",
+          "type": "boolean"
+        },
+        "mode": {
+          "default": "media",
+          "enum": [
+            "media",
+            "description"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "include_camera": {
+          "default": true,
+          "title": "Include Camera",
+          "type": "boolean"
+        },
+        "description_text": {
+          "anyOf": [
+            {
+              "maxLength": 10000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description Text"
+        },
+        "placement": {
+          "anyOf": [
+            {
+              "enum": [
+                "append",
+                "insert",
+                "replace"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Placement"
+        },
+        "insert_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Insert At"
+        },
+        "replace_request": {
+          "default": false,
+          "title": "Replace Request",
+          "type": "boolean"
+        },
+        "mode_change_confirmed": {
+          "default": false,
+          "title": "Mode Change Confirmed",
+          "type": "boolean"
+        },
+        "resolutions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Resolutions",
+          "type": "object"
+        },
+        "prepare_request": {
+          "default": false,
+          "title": "Prepare Request",
+          "type": "boolean"
+        },
+        "base_include_camera": {
+          "default": false,
+          "title": "Base Include Camera",
+          "type": "boolean"
+        },
+        "base_request_text": {
+          "anyOf": [
+            {
+              "maxLength": 10000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Request Text"
+        },
+        "base_source_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Source Hash"
+        },
+        "replace_base_request": {
+          "default": false,
+          "title": "Replace Base Request",
+          "type": "boolean"
+        },
+        "command_id": {
+          "format": "uuid",
+          "title": "Command Id",
+          "type": "string"
+        },
+        "plan_hash": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Plan Hash",
+          "type": "string"
+        },
+        "confirmed": {
+          "const": true,
+          "title": "Confirmed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "input",
+        "mappings",
+        "command_id",
+        "plan_hash",
+        "confirmed"
+      ],
+      "title": "StageApplyCommand",
+      "type": "object"
+    },
+    "StageGuideChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "maximum": 63,
+          "minimum": 0,
+          "title": "Index",
+          "type": "integer"
+        },
+        "slot": {
+          "maximum": 9,
+          "minimum": 1,
+          "title": "Slot",
+          "type": "integer"
+        },
+        "name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "index",
+        "slot",
+        "name"
+      ],
+      "title": "StageGuideChoice",
+      "type": "object"
+    },
+    "StageObjectChoice": {
+      "additionalProperties": false,
+      "properties": {
+        "relation": {
+          "enum": [
+            "additional",
+            "existing",
+            "no_environment_reference"
+          ],
+          "title": "Relation",
+          "type": "string"
+        },
+        "locator_en": {
+          "default": "",
+          "maxLength": 600,
+          "title": "Locator En",
+          "type": "string"
+        },
+        "source_picture_id": {
+          "anyOf": [
+            {
+              "maxLength": 36,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Picture Id"
+        },
+        "environment_layout": {
+          "anyOf": [
+            {
+              "const": "adapt_to_stage",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Environment Layout"
+        }
+      },
+      "required": [
+        "relation"
+      ],
+      "title": "StageObjectChoice",
+      "type": "object"
+    },
+    "StagePlanCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_revision": {
+          "minimum": 0,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "input": {
+          "additionalProperties": true,
+          "title": "Input",
+          "type": "object"
+        },
+        "mappings": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Mappings",
+          "type": "object"
+        },
+        "guides": {
+          "items": {
+            "$ref": "#/$defs/StageGuideChoice"
+          },
+          "maxItems": 12,
+          "title": "Guides",
+          "type": "array"
+        },
+        "scene_objects": {
+          "additionalProperties": {
+            "$ref": "#/$defs/StageObjectChoice"
+          },
+          "title": "Scene Objects",
+          "type": "object"
+        },
+        "use_duration": {
+          "default": false,
+          "title": "Use Duration",
+          "type": "boolean"
+        },
+        "replace_previous": {
+          "default": false,
+          "title": "Replace Previous",
+          "type": "boolean"
+        },
+        "replace_edited": {
+          "default": false,
+          "title": "Replace Edited",
+          "type": "boolean"
+        },
+        "mode": {
+          "default": "media",
+          "enum": [
+            "media",
+            "description"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "include_camera": {
+          "default": true,
+          "title": "Include Camera",
+          "type": "boolean"
+        },
+        "description_text": {
+          "anyOf": [
+            {
+              "maxLength": 10000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description Text"
+        },
+        "placement": {
+          "anyOf": [
+            {
+              "enum": [
+                "append",
+                "insert",
+                "replace"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Placement"
+        },
+        "insert_at": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Insert At"
+        },
+        "replace_request": {
+          "default": false,
+          "title": "Replace Request",
+          "type": "boolean"
+        },
+        "mode_change_confirmed": {
+          "default": false,
+          "title": "Mode Change Confirmed",
+          "type": "boolean"
+        },
+        "resolutions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Resolutions",
+          "type": "object"
+        },
+        "prepare_request": {
+          "default": false,
+          "title": "Prepare Request",
+          "type": "boolean"
+        },
+        "base_include_camera": {
+          "default": false,
+          "title": "Base Include Camera",
+          "type": "boolean"
+        },
+        "base_request_text": {
+          "anyOf": [
+            {
+              "maxLength": 10000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Request Text"
+        },
+        "base_source_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Base Source Hash"
+        },
+        "replace_base_request": {
+          "default": false,
+          "title": "Replace Base Request",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "input",
+        "mappings"
+      ],
+      "title": "StagePlanCommand",
       "type": "object"
     },
     "SubjectScale": {
@@ -4583,6 +5154,22 @@
           "default": false,
           "title": "Confirmed",
           "type": "boolean"
+        },
+        "cut_usage": {
+          "anyOf": [
+            {
+              "enum": [
+                "use",
+                "exclude"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cut Usage"
         }
       },
       "required": [

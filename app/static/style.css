@@ -165,9 +165,10 @@ h1 {
   font-weight:600
 }
 .notice.error {
-  background:#fdf0ec;
-  border-color:#efcfc5;
-  color:#8f332c
+  background:#ffe5e5;
+  border-color:#b42318;
+  border-left-width:5px;
+  color:#751c23
 }
 .notice.clarification {
   background:#fff7e5;
@@ -607,16 +608,31 @@ h2 {
   margin-top:15px
 }
 .output-panel.failed {
-  border-color:#e6b9af
+  border-color:#b42318
 }
 .output-panel.failed .prompt-text {
-  background:#fff7f5;
-  color:#8c4439;
-  border-color:#efcec4
+  background:#fff0f0;
+  color:#751c23;
+  border-color:#cf6971
 }
 .output-panel.failed .tag {
-  background:#f8e6e1;
-  color:#a55445
+  background:#a51d24;
+  color:#fff
+}
+.proposal-failure {
+  flex-shrink:0;
+  display:grid;
+  gap:4px;
+  margin:0 0 10px;
+  padding:10px 12px;
+  border-radius:6px;
+  background:#a51d24;
+  color:#fff;
+  font-size:12px;
+  line-height:1.45
+}
+.proposal-failure[hidden] {
+  display:none
 }
 .manual-text {
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;

@@ -1,0 +1,14 @@
+dialog.stage-import-dialog{width:min(980px,96vw)}
+.request-insert-actions{flex-wrap:wrap;justify-content:flex-end}
+.stage-import-content section{margin-top:18px}
+.stage-import-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.stage-import-guides>h3{grid-column:1/-1;margin-bottom:0}
+.stage-guide-card{border:1px solid var(--border,#d6ddd4);border-radius:8px;padding:12px;min-width:0;margin-top:0!important}
+.stage-guide-card img,.stage-guide-card video{display:block;width:100%;max-height:200px;object-fit:contain;background:#ededed;margin:10px 0}
+.stage-guide-fields{display:grid;gap:8px}
+.stage-guide-text{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:.88rem;max-height:260px;overflow:auto;padding:10px;border:1px solid var(--border,#d6ddd4);border-radius:6px}
+.stage-import-review{border-top:2px solid #718c80;padding-top:12px}
+.stage-import-review details{margin-bottom:10px}
+.stage-description-comparison{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.stage-description-comparison textarea{width:100%;min-height:260px;resize:vertical}
+@media(max-width:700px){.stage-description-comparison{grid-template-columns:1fr}}

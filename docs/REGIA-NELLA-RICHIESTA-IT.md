@@ -3,6 +3,29 @@
 Popup + Regia con blocchi blu al cursore e tre schede: Ripresa, Ottica e resa,
 Fuoco. [Ottica e fuoco](OTTICA-FUOCO-IT.md). Atmosfera ancora rinviata.
 
+## Formulazione della regia — modifica locale del 10 dicembre 2026
+
+Le nuove compilazioni collegano inquadratura, angolazione e movimento in una
+frase naturale, composta dal programma con le sole scelte esplicite del popup.
+Per esempio: `The camera holds a static, eye-level medium shot.`
+Con un movimento: `In a low-angle close-up of <Subject 1>, the camera pushes in
+with small amplitude at slow speed.` Ampiezza, velocità e Subject compaiono solo
+se scelti. Il piano americano conserva esplicitamente il taglio dalle ginocchia
+in su; quadro inclinato e movimento di roll restano distinti.
+
+La stessa formulazione vale per i preset degli Shot: i cambi mantengono lo
+stacco e il loro tempo. I blocchi + Regia continuano invece lo Shot corrente.
+Restano invariati tempi assoluti/relativi, durata, note tradotte nella singola
+chiamata, ottica, fuoco e relativi reset. Nessuna scelta implicita di camera fissa,
+inquadratura o soggetto; nessuna riscrittura libera affidata al modello.
+
+Le bozze, le impostazioni del popup e gli input hash non cambiano. Le versioni
+compilate e i testi manuali già salvati conservano il testo originale: soltanto
+una nuova compilazione produce la nuova formulazione. Il collaudo usa esempi e
+archivi temporanei, senza ricompilare i cut reali né generare video H3. Il diverso
+stile della frase non garantisce di per sé maggiore fedeltà del generatore.
+
+
 ## Uso
 
 Mettere il cursore nella richiesta e premere **+ Regia**, accanto a **+ Shot**.
@@ -60,7 +83,13 @@ conservano testo e impostazioni esatti.
 
 Quando sono presenti blocchi, il programma divide la richiesta ai confini
 dei blocchi e degli Shot già riconosciuti. La singola chiamata riceve
-`request_segments` in ordine; restituisce `segment_id` e azioni/eventi distinti.
+`request_segments` in ordine. Nella correzione locale del 4 dicembre 2026
+(non ancora pubblicata), `narrative_parts` restituisce un campo obbligatorio per
+ogni tratto (`r1`, `r2`, …), ciascuno con il proprio array di azioni/eventi.
+Un tratto sorgente non vuoto richiede contenuto; il programma assembla i confini
+`segment_id` e l’ordine dalla richiesta, senza delegarli al modello. Il formato
+piatto precedente resta leggibile per lo storico; senza blocchi resta invariato.
+Nessun testo omesso viene riempito o spostato automaticamente.
 Confini adiacenti Shot/Regia sono raccolti negli `events` dello stesso tratto,
 conservando ogni istruzione in ordine: non creano tratti vuoti artificiali.
 Il renderer verifica numero, identità e ordine dei segmenti e l’assenza di

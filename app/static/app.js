@@ -1,6 +1,7 @@
 import {createUpdates} from './updates.js';
+import {createServerControl} from './server-control.js';
 import { newCommandId } from "./command-id.js";
-import { visibleReferenceTokens, associatePicture, definitionPicture, subjectDefinition, imageGuideRoles, unitPictureIds } from "./reference-menu.js?v=scale-reference-role";
+import { visibleReferenceTokens, associatePicture, definitionPicture, subjectDefinition, imageGuideRoles, unitPictureIds } from "./reference-menu.js?v=video-usage-v1";
 import { renderPhysicalDetails } from "./physical-details.js?v=scale-reference-role";
 import { renderSubjectScale } from './subject-scale.js?v=scale-reference-role';
 import { createStudioLayout } from "./studio-layout.js";
@@ -8,6 +9,9 @@ import { selectedAnalysis, analysisLabel, analysisProposals, renderAnalysisContr
 import {renderLibraryRows} from './project-library.js';
 import {planLibrarySlots} from './library-slots.js?v=local-saved-slots-v2';
 import {createEnhancementDialog} from './request-enhancement.js?v=3';
+import {createStageDialog} from './stage-import.js?v=7';
+import {stageProps,createPropsEditor,propPictureIds} from './stage-props.js?v=2';
+import {videoCutUsage,setVideoCutUsage} from './video-usage.js';
 import {pictureTasks, renderPictureProposals} from './picture-description.js';
 import {mergeSceneReferences, applyLibraryReference, sameReferenceValue} from './scene-reference-sync.js';
 import {renderParticipation,includedSubjectChoices} from './cut-participation.js';
@@ -86,20 +90,28 @@ const userSettings = createUserSettings(document, { request, commandId: newComma
     $("logout").hidden = !accessState.authentication_required;
   } });
 
-const updatesUi=createUpdates(document,{request,commandId:newCommandId,
-  busy:()=>commandBusy||navigationBusy,
-  prepare:async()=>{
+async function prepareServiceChange(action){
     if(commandBusy||navigationBusy)throw new Error(t('Attendi il completamento dell’operazione in corso.'));
-    if(userSettings.hasUnsavedChanges() || (modelSettings.text_model||'')!==$('model').value || (modelSettings.vision_model||'')!==$('vision-model').value)throw new Error(t('Salva o annulla le modifiche a connessioni, modelli e accesso prima di aggiornare.'));
+    if(userSettings.hasUnsavedChanges() || (modelSettings.text_model||'')!==$('model').value || (modelSettings.vision_model||'')!==$('vision-model').value)throw new Error(t(action==='restart'?'Salva o annulla le modifiche a connessioni, modelli e accesso prima di riavviare.':'Salva o annulla le modifiche a connessioni, modelli e accesso prima di aggiornare.'));
     commandBusy=true;updateButtons();
     try{
       if(draftDirty&&!await saveDraft())throw new Error(t('Salva prima gli ultimi campi.'));
       if(manualDirty)await saveManual();
       if(draftDirty||manualDirty)throw new Error(t('Salva prima gli ultimi campi.'));
     }finally{commandBusy=false;updateButtons();}
-  },
+}
+const updatesUi=createUpdates(document,{request,commandId:newCommandId,
+  busy:()=>commandBusy||navigationBusy,
+  prepare:()=>prepareServiceChange('update'),
   confirm:version=>dialog(t('Aggiorna il Compiler'),el('p','',
     t('Verrà installata la versione ')+version+t('. La bozza e il testo manuale del cut verranno salvati. Salva anche il lavoro negli altri browser. Il programma creerà un backup e si riavvierà.')),t('Aggiorna')),
+  freeze:value=>{commandBusy=value;updateButtons();},
+});
+
+const serverUi=createServerControl(document,{request,commandId:newCommandId,
+  busy:()=>commandBusy||navigationBusy,
+  prepare:()=>prepareServiceChange('restart'),
+  confirm:()=>dialog(t('Riavviare il Compiler?'),el('p','',t('La bozza e il testo manuale del cut verranno salvati. Salva anche il lavoro negli altri browser. Il collegamento sarà interrotto temporaneamente per tutti i dispositivi connessi.')),t('Riavvia Compiler')),
   freeze:value=>{commandBusy=value;updateButtons();},
 });
 
@@ -255,12 +267,14 @@ function renderTokens() {
     const action = card.querySelector("[data-associate-picture]");
     if (!picture || !status || !action) continue;
     const users = draft.active_units.filter(u => !u.excluded && unitPictureIds(u).includes(picture.id));
+    const propBound=propPictureIds(draft).has(picture.id)||picture.role==='environment'&&(draft.request||'').includes(`<Picture ${picture.slot}>`);
     const onlyExcludedUsers = !users.length && draft.active_units.some(u=>u.excluded && unitPictureIds(u).includes(picture.id));
     const ready = picture.confirmed && picture.linked_to_h3 && picture.description_en?.trim();
     status.textContent = picture.excluded ? t("Esclusa da questo cut: resta disponibile, senza partecipare alla compilazione.") : imageGuideRoles.has(picture.role) ? picture.guidance?.enabled ? t("Guida attivata per questo cut: controlla descrizione, mapping e collegamento H3.") : t("Guida non attiva: resta nel catalogo e non entra nel prompt.") : users.length ? tr`Associata a ${users.map(u => `${u.name || t("Unità")} · Subject ${u.subject}`).join(", ")}.` : ready ? t("Pronta: scegli a quale Subject associarla per usarla nel cut.") : t("Completa descrizione e conferme per renderla disponibile nel cut.");
     if (!picture.excluded && picture.role === 'scale_reference') status.textContent = users.length ? tr`Riferimento dimensionale per ${users.map(u=>`${u.name||t('Unità')} · Subject ${u.subject}`).join(', ')}.` : t('Scegli questa Picture in Subject → Dimensioni e scala → Picture di riferimento dimensionale. Non crea un Subject e non trasferisce l’identità della persona fotografata.');
     action.hidden = picture.excluded || imageGuideRoles.has(picture.role) || picture.role === 'scale_reference' || Boolean(users.length) || !ready;
     if (!picture.excluded && !imageGuideRoles.has(picture.role) && onlyExcludedUsers) status.textContent = t('Non partecipa alla compilazione: i Subject che la usano sono esclusi da questo cut.');
+    if(!picture.excluded&&propBound){status.textContent=t('Usata come immagine di sfondo dei props, senza Subject aggiuntivo.');action.hidden=true;}
     action.disabled = commandBusy;
   }
   studioLayout.update(draft, workspace);
@@ -694,11 +708,16 @@ function showIssues(target, issues) {
 }
 
 function updateButtons() {
+  const stageIds=new Set((draft?.stage_imports||[]).flatMap(receipt=>Object.values(receipt.references||{}).map(ref=>ref.reference_id)));
+  const pendingStage=[...(draft?.pictures||[]),...(draft?.videos||[])].some(ref=>stageIds.has(ref.id)&&(!ref.guidance?.enabled||!ref.confirmed||!ref.linked_to_h3));
+  $('stage-import-note').hidden=!pendingStage;
+  $('stage-import-note').textContent=pendingStage?t('Guide Stage da verificare: in Immagini e Video conferma descrizioni e collegamenti H3, poi attiva le guide che vuoi usare nel prompt.'):'';
   for (const node of lockedCutControls) node.disabled = false;
   lockedCutControls.clear();
   $('request').disabled = !workspace || commandBusy || navigationBusy || finalizedScene();
   $('add-regia').disabled = !workspace || commandBusy || navigationBusy || finalizedScene() || !directionOptions;
   $('enhance-request').disabled = !workspace || commandBusy || navigationBusy || finalizedScene() || !draft?.request?.trim();
+  $('import-stage').disabled = !workspace || commandBusy || navigationBusy || finalizedScene() || activeJob();
   $("soundscape-text").disabled = !workspace || commandBusy || draft.ambient_sound;
   for (const id of ["add-unit", "add-dialogue", "import-dialogues", "save-draft", "add-shot"]) $(id).disabled = !workspace || commandBusy;
   $("add-audio").disabled = !workspace || commandBusy || (draft?.audio_references?.length || 0) >= 3;
@@ -778,8 +797,13 @@ function renderNotice() {
 function renderResults() {
   const proposal = displayedProposal();
   const job = workspace?.latest_job;
-  const failed = Boolean(compileFailure) || Boolean(workspace?.catalogue_issues?.length) || (!job?.stale && (job?.result?.status === "error" || job?.status === "failed"));
+  const failed = Boolean(compileFailure) || Boolean(workspace?.catalogue_issues?.length) || job?.result?.status === "error" || job?.status === "failed";
   $("proposal-panel").classList.toggle("failed", failed);
+  $("proposal-failure").hidden = !failed;
+  $("proposal-failure-title").textContent = t("Nessun nuovo prompt generato");
+  $("proposal-failure-body").textContent = proposal
+    ? t("Il testo qui sotto è una versione precedente. Correggi i punti indicati nell’avviso e ricompila prima di usarlo.")
+    : t("La compilazione non è riuscita o non è partita. Correggi i punti indicati nell’avviso e ricompila.");
   $("proposal-empty").hidden = Boolean(proposal);
   $("proposal-text").hidden = !proposal;
   $("proposal-text").textContent = proposal?.text || "";
@@ -818,6 +842,7 @@ function refreshLanguage() {
   renderConnectionStatus();
   userSettings.refreshLanguage();
   updatesUi.render();
+  serverUi.render();
   fillModelChoices('model', 'text-service', 'completion', $("model").value);
   fillModelChoices('vision-model', 'vision-service', 'vision', $("vision-model").value);
   $("asr-status").textContent = diagnostic(asrState.message);
@@ -1186,6 +1211,31 @@ $("save-draft").addEventListener("click", () => withCommand(async () => {
 }));
 $("add-picture").addEventListener("click", () => withCommand(() => addItem("picture")));
 let enhancementOpen=false;
+let stageImportOpen=false;
+$('import-stage').addEventListener('click',()=>void openStageImport());
+async function openStageImport(){
+  if(stageImportOpen||commandBusy||navigationBusy||!workspace||finalizedScene()||activeJob())return;
+  stageImportOpen=true;
+  const stageCursor=requestEditor.selection().start;
+  const getSnapshot=()=>({cutId:workspace.id,revision:workspace.revision,input:clone(draft),savedInput:clone(workspace.draft_input),cursor:stageCursor});
+  const controller=createStageDialog({snapshot:getSnapshot(),getSnapshot,request,newCommandId,el,button,
+    onBusy:value=>{commandBusy=value;updateButtons();},
+    onApply:view=>{
+      workspace=view;draft=normalizeDraft(view.draft_input);draftTick+=1;draftDirty=false;
+      $('save-state').textContent=t('Bozza salvata su questo Mac');renderDraft();renderResults();
+      feedback(t('Importazione Stage salvata nella bozza. Controlla la richiesta e le eventuali guide importate prima di compilare. Nessun modello avviato.'));
+      refreshProjects().then(()=>{renderNavigation();renderConfirmedCuts();}).catch(error=>feedback(error.message,true));
+    }});
+  const panel=$('action-dialog');panel.classList.add('stage-import-dialog');
+  try{
+    const result=dialog(t('Importa da Stage'),controller.content,t('Verifica importazione'),()=>controller.submit(),()=>controller.refresh(),()=>controller.canClose());
+    controller.bindFooter($('dialog-submit'),$('dialog-cancel'));
+    await result;
+  }finally{
+    stageImportOpen=false;panel.classList.remove('stage-import-dialog');
+    controller.close().catch(()=>{});
+  }
+}
 $('enhance-request').addEventListener('click',()=>void openEnhancement());
 async function openEnhancement(){
   if(enhancementOpen||!workspace||finalizedScene())return;
@@ -1265,6 +1315,7 @@ async function initialize() {
   await loadAssistance();
   await userSettings.load();
   await updatesUi.load();
+  await serverUi.load();
 }
 
 
@@ -1300,7 +1351,7 @@ function renderNavigation() {
   for (const id of ["project-select", "scene-select", "cut-select"]) $(id).disabled = navigationBusy || commandBusy;
 }
 
-function dialog(title, content, submit = t("Continua"), beforeAccept = null, afterAttempt = null) {
+function dialog(title, content, submit = t("Continua"), beforeAccept = null, afterAttempt = null, canClose = () => true) {
   return new Promise(resolve => {
     const panel = $("action-dialog");
     $("dialog-title").textContent = title; $("dialog-content").replaceChildren(content);
@@ -1308,18 +1359,18 @@ function dialog(title, content, submit = t("Continua"), beforeAccept = null, aft
     $("dialog-submit").disabled = false;
     let finished = false;
     const finish = value => { if(finished)return; finished=true; panel.close(); $("dialog-form").onsubmit = null; panel.oncancel = null; resolve(value); };
-    closeCurrentDialog = () => finish(false);
+    closeCurrentDialog = () => {if(canClose())finish(false);};
     $("dialog-form").onsubmit = async event => {
       event.preventDefault();
       if (!beforeAccept) { finish(true); return; }
       if ($("dialog-submit").disabled) return;
       $("dialog-submit").disabled = true;
-      try { await beforeAccept(); if(!finished)finish(true); }
+      try { const accepted=await beforeAccept(); if(!finished&&accepted!==false)finish(true); }
       catch(error) { if(!finished)$("dialog-error").textContent=diagnostic(error.message); }
       finally { if(!finished){$("dialog-submit").disabled=false;afterAttempt?.();} }
     };
-    $("dialog-cancel").onclick = () => finish(false);
-    panel.oncancel = event => { event.preventDefault(); finish(false); };
+    $("dialog-cancel").onclick = () => {if(canClose())finish(false);};
+    panel.oncancel = event => { event.preventDefault(); if(canClose())finish(false); };
     panel.showModal();
   });
 }
@@ -1389,7 +1440,7 @@ async function uploadPicture(pictureId, file) {
   });
 }
 
-async function openLibrary() {
+async function openLibrary({showTrash:initialTrash=false}={}) {
   const projectId = workspace.project_id, sceneId = workspace.scene_id, openingCutId=workspace.id;
   const url = `/api/projects/${projectId}/library?scene_id=${sceneId}`;
   let [library,slotBase] = await Promise.all([request(url),request(`/api/cuts/${openingCutId}`)]);
@@ -1398,7 +1449,7 @@ async function openLibrary() {
   content.append(el("p", "section-help", t("Scegli un’immagine o un Subject da usare nel cut, oppure spostalo nel cestino della libreria. Il cestino conserva gli usi già presenti nei cut e nelle versioni; puoi ripristinare gli elementi.")));
   const tabs = el('div','navigation-actions');
   const list = el("div", "library-list"); content.append(tabs,list);
-  let chosen = null, showTrash = false, busy = false, libraryOpen = true;
+  let chosen = null, deletion = null, showTrash = initialTrash, busy = false, libraryOpen = true;
   const draw = () => {
     chosen = null; $("dialog-submit").hidden = true;
     const count = (library.trashed_units?.length || 0) + (library.trashed_pictures?.length || 0);
@@ -1417,7 +1468,12 @@ async function openLibrary() {
     list.replaceChildren(...renderLibraryRows(library,{
       trashed:showTrash,busy,canReuse:!currentContext()?.scene.finalized,
       unitIds:new Set(Object.values(workspace.unit_ids || {})),pictureIds:new Set(draft.pictures.map(p=>p.id))
-    },{el,button,choose,setTrash,roleLabel:role=>roles.find(r=>r[0]===role)?.[1] || role}));
+    },{el,button,choose,setTrash,purge,roleLabel:role=>roles.find(r=>r[0]===role)?.[1] || role}));
+  };
+  const purge = (kind,item) => {
+    if(busy)return;
+    deletion={scope:kind==='picture'?'library_picture':'library_unit',project_id:projectId,resource_id:item.id};
+    closeCurrentDialog();
   };
   const setTrash = async(kind,item,trashed) => {
     if(busy)return;
@@ -1454,6 +1510,11 @@ async function openLibrary() {
   draw();
   const accepted = await dialog(t("Libreria del progetto"), content, null);
   libraryOpen=false;
+  if(deletion) {
+    await purgeArchive(deletion);
+    if(workspace?.id===openingCutId && workspace?.project_id===projectId)await openLibrary({showTrash:true});
+    return;
+  }
   if (!accepted || !chosen) return;
   if(workspace.id!==openingCutId)return;
   const cutId = workspace.id, tick = draftTick;
@@ -1645,6 +1706,7 @@ function showLogin() { $("application").hidden = true; $("login-panel").hidden =
 async function accessSettings() {
   studioLayout.selectSection('settings', {focus: true});
   if (!workspace) { await userSettings.load(); await loadAssistance(); }
+  await Promise.all([serverUi.load(),userSettings.refreshAddresses()]);
 }
 
 $("project-select").onchange = () => {
@@ -2273,7 +2335,7 @@ function renderDirection() {
     }));
   }
   const source=el('a','field-help',t('Lessico dei movimenti: guida ufficiale MiniMax H3 §4.3'));source.href=directionOptions.source;source.target='_blank';source.rel='noopener noreferrer';target.append(source);
-  if((draft.videos||[]).some(v=>['camera','camera_and_subject_motion'].includes(v.role)&&v.guidance?.enabled))target.append(el('p','field-help',t('La camera ha una guida Video attiva. Lascia il movimento del menu non specificato per usare quella guida; inquadratura e angolazione restano selezionabili.')));
+  if((draft.videos||[]).some(v=>v.cut_usage!=='exclude'&&['camera','camera_and_subject_motion'].includes(v.role)&&v.guidance?.enabled))target.append(el('p','field-help',t('La camera ha una guida Video attiva. Lascia il movimento del menu non specificato per usare quella guida; inquadratura e angolazione restano selezionabili.')));
 }
 
 function cameraBlockLabel(camera) {
@@ -2347,9 +2409,19 @@ function guideControls(ref,kind,invalidate) {
   g.mappings ||= [];
   const rerender=()=>{kind==='video'?renderVideos():renderPictures();renderDirection();renderTokens();};
   const changed=()=>{invalidate();renderTokens();};
-  body.append(checkbox(t("Usa questa guida nel cut"),g.enabled,value=>{g.enabled=value;changed();renderDirection();}));
+  if(kind!=='video')body.append(checkbox(t("Usa questa guida nel cut"),g.enabled,value=>{g.enabled=value;changed();renderDirection();}));
   const descriptions={style:t('Fornisce soltanto lo stile visivo; non crea Subject o presenze.'),spatial_map:t('Il significato dei segni viene dal mapping: punto iniziale, destinazione e camera sono distinti.'),composition_previz:t('Guida di composizione, senza imporre identità, vestiti o fotogrammi identici.'),initial_composition:t('Posizioni iniziali delle figure mappate; identità e abiti provengono dai Subject. Non è un frame anchor.'),frame_anchor:t('Primo, ultimo o keyframe esplicito per il workflow indicato. Nessuna esecuzione automatica del workflow.'),camera:t('Trasferisce soltanto il movimento camera, senza aspetto, sfondo o audio.'),subject_motion:t('Trasferisce soltanto il movimento delle figure mappate, senza aspetto, sfondo, rigidità o audio.'),camera_and_subject_motion:t('Camera e movimento dei Subject in un solo slot Video; identità, abiti, sfondo e audio restano separati.')};
   body.append(el('p','field-help',descriptions[ref.role]||''));
+  const props=stageProps(ref,draft);
+  const stage=(draft.stage_imports||[]).some(r=>r.producer?.name==='Stage'&&Object.values(r.references||{}).some(b=>b.reference_id===ref.id));
+  if(stage)body.append(el('p','field-help',t('Il testo originale Stage resta conservato. Nelle nuove compilazioni le istruzioni standard riconosciute usano una forma compatta; le istruzioni personalizzate restano preservate.')));
+  if(props.length)body.append(button(t('Props e sfondo…'),'button secondary small',()=>void (async()=>{
+    const cut=workspace.id,before=JSON.stringify(ref.guidance),tick=draftTick;
+    const editor=createPropsEditor({props,input:draft,el,field,selectField});
+    if(!await dialog(t('Props e sfondo'),editor.content,t('Applica modifiche'),()=>editor.validate()))return;
+    if(workspace.id!==cut||draftTick!==tick||JSON.stringify(ref.guidance)!==before)throw new Error(t('La guida è cambiata. Riapri la finestra senza perdere le modifiche locali.'));
+    g.scene_props=editor.value();changed();markDraft();rerender();
+  })().catch(error=>feedback(error.message,true))));
   if(!['style','camera'].includes(ref.role)) {
     body.append(el('strong','',t('Mapping delle figure / dei segni')));
     for(const [index,m] of g.mappings.entries()) {
@@ -2376,7 +2448,7 @@ function guideControls(ref,kind,invalidate) {
     counter.textContent=tr`${count} / ${limit} caratteri · limite del Compiler`+(over?t(' · Limite superato: accorcia il testo guida per compilare.'): '');
     promptField.querySelector('textarea').setAttribute('aria-invalid',String(over));
   };
-  const promptField=field(t('Prompt guida · inglese, facoltativo, conservato esattamente'),g.prompt_en,value=>{g.prompt_en=value;updateCounter();changed();},{multiline:true,rows:3,placeholder:t('Istruzioni già in inglese per questa guida: saranno inserite una sola volta, senza riscrittura.')});
+  const promptField=field(t(stage?'Testo originale Stage · inglese':'Prompt guida · inglese, facoltativo, conservato esattamente'),g.prompt_en,value=>{g.prompt_en=value;updateCounter();changed();},{multiline:true,rows:3,placeholder:t(stage?'Modificare il testo originale disabilita la compattazione automatica di quel testo.':'Istruzioni già in inglese per questa guida: saranno inserite una sola volta, senza riscrittura.')});
   body.append(promptField,counter);updateCounter();
   return body;
 }
@@ -2423,7 +2495,7 @@ function renderContinuity() {
   }
   target.append(field(t("Stato iniziale effettivo · dichiaralo in italiano"), c.declared_state, value => {c.declared_state=value;}, {multiline:true,rows:3,placeholder:t("Descrivi solo ciò che hai verificato nel video o nel contesto da cui proseguire.")}));
   target.append(el("p", "field-help", t("Il prompt precedente non prova lo stato finale del video. Lo stato dichiarato viene tradotto una sola volta nella sequenza dettagliata; audio e dialoghi non vengono ereditati.")));
-  if (c.mode === "video_reference") target.append(selectField(t("Video selezionato per la continuazione"), c.video_id || "", [["", t("Scegli uno slot Video")], ...draft.videos.filter(v=>v.role==='continuation').map(v => [v.id, `Video ${v.slot} · ${v.name || t("Sorgente")}`])], value => {c.video_id=value || null;renderTokens();}));
+  if (c.mode === "video_reference") target.append(selectField(t("Video selezionato per la continuazione"), c.video_id || "", [["", t("Scegli uno slot Video")], ...draft.videos.filter(v=>v.role==='continuation'&&v.cut_usage!=='exclude').map(v => [v.id, `Video ${v.slot} · ${v.name || t("Sorgente")}`])], value => {const video=draft.videos.find(v=>v.id===value);if(video)setVideoCutUsage(draft,video,'use');c.video_id=value || null;renderVideos();renderTokens();}));
   if (c.mode === "tail_frames" || c.mode === "latent") {
     target.append(selectField(t("Preset finestra di contesto"), [39,90,141].includes(c.window_frames) ? c.window_frames : "custom", [[39,t("39 frame")],[90,t("90 frame")],[141,t("141 frame")],["custom",t("Valore personalizzato")]], value => {c.window_frames=value === "custom" ? null : Number(value);renderContinuity();}));
     target.append(el("p", "field-help", t("Parametri del tuo workflow: 39 è un preset, non un limite H3. Finestra, trim e prefisso restano distinti e non vengono convertiti in durata utile.")));
@@ -2468,8 +2540,14 @@ function renderVideos() {
   const target=$("video-references");const opened=new Map([...target.querySelectorAll("[data-video]")].map(n=>[n.dataset.video,n.open]));target.replaceChildren();
   for(const video of draft.videos) {
     const videoLabel={continuation:t("Sorgente di continuazione"),camera:t("Guida sola camera"),subject_motion:t("Guida movimento Subject"),camera_and_subject_motion:t("Guida camera + Subject")}[video.role || "continuation"];
-    const card=el("details","reference-card");card.dataset.video=video.id;card.open=opened.get(video.id)??!video.confirmed;card.append(el("summary","",`Video ${video.slot} · ${video.name || videoLabel}`));
+    const usage=videoCutUsage(video,draft.continuity);
+    const card=el("details","reference-card");card.dataset.video=video.id;card.open=opened.get(video.id)??(!video.confirmed||!usage);card.append(el("summary","",`Video ${video.slot} · ${video.name || videoLabel} · ${t(usage==='exclude'?'Escluso dal cut':usage==='use'?'In uso nel cut':'Scelta obbligatoria')}`));
     const body=el("div","item-body");const change=(key,value)=>{video[key]=value;video.confirmed=false;const check=card.querySelector("[data-video-confirmation]");if(check)check.checked=false;};
+    body.append(selectField(t('Uso del Video nel cut'),usage,[['',t('Scegli: Usa oppure Escludi')],['use',t('Usa nel cut')],['exclude',t('Escludi dal cut')]],value=>{
+      setVideoCutUsage(draft,video,value);markDraft();renderVideos();renderDirection();renderContinuity();renderTokens();
+    }));
+    if(!usage)body.append(el('p','field-help error',t('Scegli Usa nel cut oppure Escludi dal cut prima di compilare.')));
+    if(usage==='exclude')body.append(el('p','field-help',t('Video conservato ma escluso dal prompt. Le conferme non sono richieste finché resta escluso.')));
     const media=workspace.video_media?.[video.id];if(media)body.append(videoPreview(media));
     const upload=el("label","upload-control",t("Carica o sostituisci video locale · facoltativo"));const input=el("input");input.type="file";input.accept="video/mp4,video/quicktime,video/webm";input.onchange=()=>{if(input.files[0])withCommand(()=>uploadVideoReference(video.id,input.files[0]));};upload.append(input);body.append(upload);
     enableDrop(body,files=>{if(files.length!==1)throw new Error(t("Scegli un video per questo slot."));return uploadVideoReference(video.id,files[0]);});
@@ -2479,6 +2557,7 @@ function renderVideos() {
         if(value==='continuation'&&video.guidance)video.guidance.enabled=false;
         if(value==='camera'&&video.guidance)video.guidance.mappings=[];
         if(video.description_en==='the source clip for continuation'&&value!=='continuation')video.description_en='the declared motion guide';
+        if(video.cut_usage==='use'&&value!=='continuation'){video.guidance??={mappings:[],prompt_en:''};video.guidance.enabled=true;}
         renderVideos();renderContinuity();renderDirection();renderTokens();
       }),field(t("Descrizione del Video · inglese"),video.description_en,value=>change("description_en",value)));
     if(video.role!=='continuation')body.append(guideControls(video,'video',()=>change('confirmed',false)));
@@ -2486,7 +2565,7 @@ function renderVideos() {
     if(video.duration_s && (video.duration_s<2 || video.duration_s>15))body.append(el("p","issues",t("Il file non rientra nei 2–15 secondi per un ingresso Video H3. Prepara esplicitamente un file compatibile nel workflow esterno; l’app non lo taglia automaticamente.")));
     body.append(checkbox(t("Il file Video esiste nel mio workflow"),video.file_exists,value=>{video.file_exists=value;}));
     const check=checkbox(t("Confermo ruolo, descrizione, durata e mapping del Video"),video.confirmed,value=>{video.confirmed=value;});check.querySelector("input").dataset.videoConfirmation="true";body.append(check,checkbox(t("Collegherò il file a H3 nello slot Video indicato"),video.linked_to_h3,value=>{video.linked_to_h3=value;}));
-    if(video.role==='continuation')body.append(button(t("Usa questo Video per la continuazione"),"button secondary small",()=>{changeContinuityMode("video_reference");draft.continuity.video_id=video.id;markDraft();renderContinuity();renderTokens();}));
+    if(video.role==='continuation')body.append(button(t("Usa questo Video per la continuazione"),"button secondary small",()=>{setVideoCutUsage(draft,video,'use');changeContinuityMode("video_reference");draft.continuity.video_id=video.id;markDraft();renderVideos();renderContinuity();renderTokens();}));
     body.append(button(t("Rimuovi Video dal cut"),"button subtle danger",()=>{draft.videos=draft.videos.filter(v=>v.id!==video.id);if(draft.continuity.video_id===video.id)draft.continuity.video_id=null;markDraft();renderVideos();renderContinuity();renderDirection();renderTokens();}));
     card.append(body);target.append(card);
   }
@@ -2603,9 +2682,14 @@ async function purgeArchive(selection) {
   }
   if(cancelled)return;
   closePreparation();
-  const content=el('div');content.append(el('p','section-help',t('Questa operazione elimina definitivamente gli elementi selezionati e le loro versioni. Puoi ancora annullare. I file gestiti vengono eliminati soltanto se non servono ad altri contenuti conservati.')));
+  const librarySelection=selection.scope.startsWith('library_');
+  const content=el('div');content.append(el('p','section-help',t(librarySelection
+    ? 'Elimina definitivamente questo riferimento dalla libreria del progetto. Gli utilizzi nei cut, nelle versioni e negli altri Subject impediscono la cancellazione. Puoi ancora annullare. I file condivisi o protetti vengono conservati.'
+    : 'Questa operazione elimina definitivamente gli elementi selezionati e le loro versioni. Puoi ancora annullare. I file gestiti vengono eliminati soltanto se non servono ad altri contenuti conservati.')));
   for(const label of plan.labels)content.append(el('p','',diagnostic(label)));
-  content.append(el('p','',tr`${plan.projects} progetti · ${plan.scenes} scene · ${plan.cuts} cut · ${plan.versions} versioni · ${plan.files_to_remove} file da eliminare. ${plan.media_retained} media condivisi o protetti conservati.`));
+  content.append(el('p','',librarySelection
+    ? tr`${plan.pictures} immagini · ${plan.subjects} Subject · ${plan.files_to_remove} file da eliminare. ${plan.media_retained} media condivisi o protetti conservati.`
+    : tr`${plan.projects} progetti · ${plan.scenes} scene · ${plan.cuts} cut · ${plan.versions} versioni · ${plan.files_to_remove} file da eliminare. ${plan.media_retained} media condivisi o protetti conservati.`));
   for(const warning of plan.warnings)content.append(el('p','field-help',warning));
   if(plan.blockers.length){for(const issue of plan.blockers)content.append(el('p','issues',issue));await dialog(t('Cancellazione non disponibile'),content,null);return;}
   const phrase=field(t('Scrivi ELIMINA per confermare'),'',()=>{},{draft:false});phrase.querySelector('input').required=true;phrase.querySelector('input').pattern='ELIMINA';phrase.querySelector('input').autocomplete='off';

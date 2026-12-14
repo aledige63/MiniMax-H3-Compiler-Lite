@@ -13,6 +13,7 @@ from app.contracts import (AddItemCommand, AddSourceCommand, CutView, DraftComma
                            JobView, ModelView, PromptVersion, WebCompileCommand,
                            WebManualPromptCommand)
 from app.narrative import NarrativePlan
+from app.stage_import import StagePlanCommand, StageApplyCommand, StageGuideChoice, StageObjectChoice
 
 
 def main():
@@ -22,6 +23,7 @@ def main():
     models = [AudioReference, VideoReference, CompileInput, Interpretation, CurrentInterpretation, NarrativePlan, CompileResult, CompileCommand, ConfirmCommand,
               ManualPromptCommand, PictureReference, DraftCommand, AddItemCommand, AddSourceCommand, WebCompileCommand,
               WebManualPromptCommand, PromptVersion, JobView, CutView, HealthView, ModelView]
+    models += [StagePlanCommand, StageApplyCommand, StageGuideChoice, StageObjectChoice]
     models += [model for _, model in inspect.getmembers(web_contracts, inspect.isclass) if model.__module__ == web_contracts.__name__ and model not in models]
     _, schema = models_json_schema([(m, "validation") for m in models], title="MiniMax H3 Lite M6")
     output = json.dumps(schema, ensure_ascii=False, indent=2) + "\n"

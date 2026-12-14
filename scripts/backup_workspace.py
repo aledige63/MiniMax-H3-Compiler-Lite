@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import sqlite3
+import tempfile
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
@@ -100,7 +101,9 @@ def create(project, destination, service_plist=None, *, data_dir=None):
         raise ValueError('La cartella dati e il lock non possono essere link simbolici.')
     try:
         with workspace_lock(data):
-            return _copy_workspace(project, destination, service_plist, data)
+            report = _copy_workspace(project, destination, service_plist, data)
+            rotate(project, destination.parent, added=destination.name)
+            return report
     except WorkspaceInUse as error:
         raise ValueError('Ferma prima il servizio; il backup non interrompe lavori in corso.') from error
 
@@ -177,6 +180,91 @@ def verify(backup):
             'media_files_checked': media, 'tables': len(manifest['database']['tables'])}
 
 
+def _rotation_backup(root, name, project):
+    if not isinstance(name, str) or not name or Path(name).name != name or name in {'.', '..'} or '/' in name or '\\' in name:
+        raise ValueError('Nome del backup gestito non valido.')
+    path = root / name
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError('Un backup gestito manca o è un link simbolico.')
+    if {p.name for p in path.iterdir()} - {'data', 'models', 'service', 'manifest.json'}:
+        raise ValueError('Il backup contiene file esterni al manifesto: rotazione interrotta.')
+    inventory = {p.relative_to(path).as_posix(): p for p in files(path) if p.name != 'manifest.json' or p.parent != path}
+    manifest = json.loads((path / 'manifest.json').read_text(encoding='utf-8'))
+    if manifest.get('format') != 1 or Path(manifest.get('project', '')).resolve() != project:
+        raise ValueError('Il backup gestito appartiene a un altro progetto o formato.')
+    if set(inventory) != set(manifest['files']):
+        raise ValueError('Il backup contiene file non previsti: rotazione interrotta.')
+    stamp = datetime.fromisoformat(manifest['created_utc'])
+    if stamp.tzinfo is None:
+        raise ValueError('Data del backup non valida.')
+    return stamp
+
+
+def _rotation_write(root, config):
+    fd, name = tempfile.mkstemp(prefix='.rotation-', suffix='.tmp', dir=root)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(config, stream, ensure_ascii=False, indent=2)
+            stream.write('\n'); stream.flush(); os.fsync(stream.fileno())
+        os.replace(name, root / '.rotation.json')
+    finally:
+        if os.path.exists(name): os.unlink(name)
+
+
+def configure_rotation(project, root, managed, *, pinned=(), keep=3):
+    """Opt in one explicit backup folder; unregistered archives are never pruned."""
+    project = project.resolve()
+    if root.is_symlink() or not root.is_dir() or root.resolve().is_relative_to(project):
+        raise ValueError('La rotazione richiede una cartella backup esterna al progetto.')
+    root = root.resolve()
+    if (root / '.rotation.json').exists() or (root / '.rotation.json').is_symlink():
+        raise ValueError('La rotazione è già configurata; conserva la configurazione esistente.')
+    if type(keep) is not int or keep < 2 or len(set(pinned)) >= keep or not set(pinned) <= set(managed) or len(set(managed)) != len(managed):
+        raise ValueError('Conserva almeno due backup, con un posto libero oltre ai checkpoint fissati.')
+    with workspace_lock(root):
+        for name in managed: _rotation_backup(root, name, project)
+        config = dict(format=1, project=str(project), keep=keep, pinned=list(pinned), managed=list(managed))
+        _rotation_write(root, config)
+    return config
+
+
+def rotate(project, root, *, added=None):
+    """Verify retained backups first, then prune only explicitly managed snapshots."""
+    if root.is_symlink(): raise ValueError('La cartella backup non può essere un link simbolico.')
+    config_path = root / '.rotation.json'
+    if not config_path.exists(): return None
+    if config_path.is_symlink(): raise ValueError('Configurazione della rotazione non valida.')
+    root = root.resolve(); project = project.resolve()
+    if root.is_relative_to(project):
+        raise ValueError('La rotazione richiede una cartella backup esterna al progetto.')
+    with workspace_lock(root):
+        config = json.loads(config_path.read_text(encoding='utf-8'))
+        if (config.get('format') != 1 or config.get('project') != str(project)
+                or type(config.get('keep')) is not int or config['keep'] < 2
+                or not isinstance(config.get('managed'), list) or not isinstance(config.get('pinned'), list)
+                or not all(isinstance(n, str) for n in config['managed'] + config['pinned'])
+                or len(set(config['managed'])) != len(config['managed'])
+                or not set(config['pinned']) <= set(config['managed']) or len(set(config['pinned'])) >= config['keep']):
+            raise ValueError('Configurazione della rotazione non valida: nessuna eliminazione.')
+        names = list(config['managed'])
+        if added is not None and added not in names: names.append(added)
+        dates = {name: _rotation_backup(root, name, project) for name in names}
+        retained = set(config['pinned'])
+        if added is not None: retained.add(added)
+        for name in sorted(names, key=lambda n: (dates[n], n), reverse=True):
+            if len(retained) < config['keep']: retained.add(name)
+        for name in retained: verify(root / name)
+        removed = []
+        # Register a newly completed snapshot before pruning. If interrupted,
+        # the surviving registry supports a retry and never expands its scope.
+        config['managed'] = names; _rotation_write(root, config)
+        for name in list(names):
+            if name in retained: continue
+            shutil.rmtree(root / name); removed.append(name)
+            config['managed'].remove(name); _rotation_write(root, config)
+        return dict(kept=sorted(retained), removed=removed, keep=config['keep'])
+
+
 def restore(backup, destination):
     backup, destination = backup.resolve(), destination.resolve()
     if destination.exists() or destination.is_relative_to(backup) or backup.is_relative_to(destination):
@@ -206,14 +294,24 @@ def main():
         command.add_argument('backup', type=Path)
         if name == 'restore':
             command.add_argument('destination', type=Path)
+    rotation = commands.add_parser('rotation', help='Rotazione esplicita di backup completi, senza toccare altri archivi')
+    rotation.add_argument('directory', type=Path)
+    rotation.add_argument('--project', type=Path, default=Path(__file__).resolve().parent.parent)
+    rotation.add_argument('--keep', type=int, default=3)
+    rotation.add_argument('--manage', action='append', default=[])
+    rotation.add_argument('--pin', action='append', default=[])
     args = parser.parse_args()
     try:
         if args.command == 'create':
             report = create(args.project, args.destination, args.service_plist, data_dir=args.data_dir)
         elif args.command == 'verify':
             report = verify(args.backup)
-        else:
+        elif args.command == 'restore':
             report = restore(args.backup, args.destination)
+        else:
+            if args.manage:
+                configure_rotation(args.project, args.directory, args.manage, pinned=args.pin, keep=args.keep)
+            report = rotate(args.project, args.directory)
     except (ValueError, OSError, sqlite3.Error, KeyError, json.JSONDecodeError) as error:
         parser.exit(1, str(error) + '\n')
     print(json.dumps(report, ensure_ascii=False))

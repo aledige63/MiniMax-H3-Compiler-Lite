@@ -3,7 +3,7 @@ import { t, tr } from "./i18n.js";
 import {unitPictureIds} from './reference-menu.js';
 
 export function renderLibraryRows(library, state, ui) {
-  const {el,button,choose,setTrash} = ui;
+  const {el,button,choose,setTrash,purge} = ui;
   const rows = [];
   const hiddenPictures = new Set((library.trashed_pictures || []).map(p=>p.id));
   for (const kind of ['unit','picture']) {
@@ -28,7 +28,14 @@ export function renderLibraryRows(library, state, ui) {
       const trash = button(state.trashed ? t('Ripristina') : t('Sposta nel cestino'),'button subtle small',()=>setTrash(kind,item,!state.trashed));
       trash.setAttribute('aria-label',`${state.trashed ? t('Ripristina') : t('Cestina')} ${kind === 'unit' ? 'Subject' : 'immagine'} ${name}`);
       trash.disabled = state.busy;
-      actions.append(trash); row.append(actions); rows.push(row);
+      actions.append(trash);
+      if (state.trashed) {
+        const remove=button(t('Elimina definitivamente'),'button subtle danger small',()=>purge(kind,item));
+        remove.setAttribute('aria-label',`${t('Elimina definitivamente')} ${kind === 'unit' ? 'Subject' : t('immagine')} ${name}`);
+        remove.disabled=state.busy;
+        actions.append(remove);
+      }
+      row.append(actions); rows.push(row);
     }
   }
   if (!rows.length) rows.push(el('p','empty-list',state.trashed ? t('Il cestino della libreria è vuoto.') : t('Non ci sono riferimenti nella libreria.')));

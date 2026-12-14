@@ -178,7 +178,11 @@ def expand_request_segments(data, narrative, error, camera_notes_en=None):
                 instructions.append('{{shot:' + event['shot_id'] + '}}')
             elif 'camera_id' in event:
                 key = event['camera_id']
-                phrases = [camera_instruction(blocks[key]), (camera_notes_en or {}).get(key, '')]
+                camera = blocks[key]
+                wording = camera_instruction(camera)
+                if event.get('timing_en') and (camera.framing or camera.angle or camera.movement or camera.subject):
+                    wording = wording[0].lower() + wording[1:]
+                phrases = [wording, (camera_notes_en or {}).get(key, '')]
                 instructions.append(event.get('timing_en','') + ' '.join(phrase for phrase in phrases if phrase))
         return ' '.join(instructions)
     return SEGMENT_EVENT.sub(instruction, narrative).strip()

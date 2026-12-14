@@ -51,7 +51,7 @@ def fixture(role):
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--model',required=True);parser.add_argument('--output',type=Path,default=Path('benchmark-runs/m5-real.json'));parser.add_argument('--vision',action='store_true');parser.add_argument('--vision-model');parser.add_argument('--case',action='append',choices=[name for name,_,_ in cases()]);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--model',required=True);parser.add_argument('--output',type=Path,default=Path('reports/m5-real.json'));parser.add_argument('--vision',action='store_true');parser.add_argument('--vision-model');parser.add_argument('--case',action='append',choices=[name for name,_,_ in cases()]);args=parser.parse_args()
     if args.vision and not args.vision_model:
         parser.error('--vision requires --vision-model')
     client=RecordedClient();report=dict(model=args.model,system_prompt_sha256=hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),note='Fixture sintetiche. Una chiamata per caso; nessuna generazione H3 o analisi video.',runs=[]);args.output.parent.mkdir(parents=True,exist_ok=True)

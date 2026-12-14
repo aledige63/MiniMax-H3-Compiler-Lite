@@ -45,7 +45,7 @@ test('an explicit library reload replaces only the selected Subject and keeps ot
 });
 
 const source=await readFile(new URL('../app/static/app.js',import.meta.url),'utf8');
-const library=source.slice(source.indexOf('async function openLibrary()'),source.indexOf('function updateConfirmationButtons()'));
+const library=source.slice(source.indexOf('async function openLibrary('),source.indexOf('function updateConfirmationButtons()'));
 function libraryFixture(accepted=false){
   const nodes=new Map(),node=()=>({children:[],append(...values){this.children.push(...values);},replaceChildren(...values){this.children=values;},setAttribute(){}});
   const before=base(),local=structuredClone(before);local.request='Keep this unsaved request';
@@ -55,7 +55,7 @@ function libraryFixture(accepted=false){
     request:async path=>path.includes('/library')?{units:[{id:'unit',subject:4,name:'Test',sources:[]}],pictures:[],revision:1}:context.workspace,
     el:node,button:node,$:id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},roles:[],
     currentContext:()=>({scene:{finalized:false}}),unitPictureIds:()=>[],
-    renderLibraryRows:(data,state,ui)=>{if(accepted)ui.choose('unit',data.units[0]);return [];},
+    renderLibraryRows:(data,state,ui)=>{context.libraryUI=ui;context.libraryState=state;if(accepted)ui.choose('unit',data.units[0]);return [];},
     dialog:async()=>{context.opened=true;return accepted;},normalizeDraft:structuredClone,
     applyLibraryReference,sameReferenceValue,planLibrarySlots,renderDraft(){},renderResults(){},feedback(){},
     mutation:async(method,url,command,apply)=>{const view=structuredClone(context.workspace);view.revision=2;view.draft_input.active_units[0].description_en='Updated definition';apply(view);}
@@ -97,4 +97,25 @@ test('saving manual text refreshes reference revisions even when the draft field
   vm.createContext(c);vm.runInContext(source.slice(source.indexOf('async function saveManual()'),source.indexOf('async function copyText(')),c);
   await c.saveManual();assert.equal(refreshed,true);assert.equal(saved.expected_revision,2);
   assert.equal(saved.text,'Exact unsaved manual text.\n');assert.equal(c.manualDirty,false);
+});
+
+test('library deletion opens the shared confirmation and returns to trash without losing local edits',async()=>{
+  const c=libraryFixture();let dialogs=0,closed=0,purges=0;
+  c.closeCurrentDialog=()=>{closed++;};
+  c.dialog=async()=>{if(++dialogs===1)c.libraryUI.purge('unit',{id:'unused-unit'});return false;};
+  c.purgeArchive=async selection=>{
+    assert.equal(closed,1);purges++;
+    assert.equal(selection.scope,'library_unit');assert.equal(selection.project_id,'project');assert.equal(selection.resource_id,'unused-unit');
+  };
+  await c.openLibrary();
+  assert.equal(purges,1);assert.equal(dialogs,2);assert.equal(c.libraryState.trashed,true);
+  assert.equal(c.draft.request,'Keep this unsaved request');assert.equal(c.manualDirty,true);
+});
+
+test('completing deletion after navigation never reopens another project library',async()=>{
+  const c=libraryFixture();let dialogs=0;
+  c.closeCurrentDialog=()=>{};
+  c.dialog=async()=>{dialogs++;c.libraryUI.purge('picture',{id:'unused-picture'});return false;};
+  c.purgeArchive=async()=>{c.workspace={id:'different-cut',project_id:'other-project'};};
+  await c.openLibrary();assert.equal(dialogs,1);
 });

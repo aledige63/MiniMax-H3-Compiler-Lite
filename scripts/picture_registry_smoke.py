@@ -59,7 +59,7 @@ def run_case(raw, expect_conflict=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, default=Path("benchmark-runs/picture-registry.json"))
+    parser.add_argument("--output", type=Path, default=Path("reports/picture-registry.json"))
     args = parser.parse_args()
     pictures = [{"id": "face", "slot": 1, "name": "Ann", "role": "identity",
                  "description_en": "a young woman with long brown hair", "confirmed": True, "linked_to_h3": True},

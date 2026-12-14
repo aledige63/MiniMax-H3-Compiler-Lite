@@ -87,3 +87,9 @@ test('l’aggiornamento può riconoscere connessioni e password locali non salva
  f.$('new-password').value='';f.$('ollama-url').value='http://changed:11434';assert.equal(f.api.hasUnsavedChanges(),true);
  assert.equal(f.calls.filter(c=>c.body).length,0);
 });
+
+test('refreshing LAN links preserves unsaved connection and password fields',async()=>{
+ const f=fixture();await f.api.load();f.$('ollama-url').value='http://unsaved.local:11434';f.$('new-password').value='unsaved-test';
+ await f.api.refreshAddresses();assert.equal(f.$('ollama-url').value,'http://unsaved.local:11434');
+ assert.equal(f.$('new-password').value,'unsaved-test');assert.equal(f.api.hasUnsavedChanges(),true);
+});

@@ -59,12 +59,12 @@ test('annullare il nome di una foto interrompe il drop senza caricare file o cre
   let uploaded=0, asked=0;
   const context={
     draft:{pictures:[]},
-    addItem:async(kind,name)=>{assert.equal(kind,'picture');assert.equal(name,'Arianna.png');asked++;return false;},
+    addItem:async(kind,name)=>{assert.equal(kind,'picture');assert.equal(name,'Alex.png');asked++;return false;},
     uploadPicture:async()=>{uploaded++;},
     feedback(){throw new Error('Un drop annullato non è un caricamento riuscito');},
   };
   Object.assign(context,{t,tr,diagnostic,uiLanguage});vm.createContext(context);vm.runInContext(uploadSource,context);
-  await context.uploadFiles('picture',[{name:'Arianna.png'},{name:'Second.png'}]);
+  await context.uploadFiles('picture',[{name:'Alex.png'},{name:'Second.png'}]);
   assert.equal(asked,1);assert.equal(uploaded,0);assert.equal(context.draft.pictures.length,0);
 });
 
@@ -72,10 +72,10 @@ test('il drop associa il file soltanto alla nuova immagine con nome confermato',
   const attached=[];
   const context={
     draft:{pictures:[{id:'existing',name:'Existing'}]},
-    addItem:async(kind,name)=>{assert.equal(name,'Arianna.png');context.draft.pictures.push({id:'new',name});return true;},
+    addItem:async(kind,name)=>{assert.equal(name,'Alex.png');context.draft.pictures.push({id:'new',name});return true;},
     uploadPicture:async(id,file)=>attached.push([id,file.name]),feedback(){},
   };
   Object.assign(context,{t,tr,diagnostic,uiLanguage});vm.createContext(context);vm.runInContext(uploadSource,context);
-  await context.uploadFiles('picture',[{name:'Arianna.png'}]);
-  assert.deepEqual(attached,[['new','Arianna.png']]);assert.equal(context.draft.pictures[0].name,'Existing');
+  await context.uploadFiles('picture',[{name:'Alex.png'}]);
+  assert.deepEqual(attached,[['new','Alex.png']]);assert.equal(context.draft.pictures[0].name,'Existing');
 });

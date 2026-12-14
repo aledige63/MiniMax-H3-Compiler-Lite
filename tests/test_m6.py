@@ -347,7 +347,7 @@ class M6AccessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             repo=Repository(folder);Access(repo).set_password('synthetic-password-for-tests')
             app=create_app(folder,FakeOllama(),lan=True,allowed_hosts=['mac.local'])
-            with TestClient(app,base_url='http://mac.local:8767',client=('192.168.1.40',5000)) as c:
+            with TestClient(app,base_url='http://mac.local:8767',client=('203.0.113.40',5000)) as c:
                 for path in ['/api/exports/missing/txt','/api/exports/missing/print']:
                     self.assertEqual(c.get(path).status_code,401)
                 self.assertEqual(c.post('/api/trash/purge',json={}).status_code,401)

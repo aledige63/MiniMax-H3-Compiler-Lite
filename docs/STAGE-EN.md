@@ -1,5 +1,7 @@
 # Using Stage exports with Compiler
 
+**Local addition, 11 December 2026:** **Import from Stage** reads v1 ZIP packages with preview, Subject mappings and a review before saving. See [Stage import](IMPORTAZIONE-STAGE-EN.md). Under testing, not included in public release 1.5.0; the manual workflow below remains available.
+
 Available in Compiler **1.1.0** with output from **Stage 0.9.0** and later
 versions retaining this format. [Italiano](STAGE-IT.md).
 Stage: https://github.com/aledige63/Stage/releases/tag/v0.9.0.
@@ -43,7 +45,7 @@ a question when the request conflicts with the guide.
 Review H3 fidelity and trajectories: prompts are not certified geometry constraints.
 
 Compiler archives the MP4 for review but does not send it to the chat model,
-run H3 or automatically import a combined MP4/TXT/JSON package. Uploads and menu
+or run H3. Import from Stage reads ZIP packages with explicit preview and mappings, or the autonomous description when present. Uploads and menu
 changes do not run inference. Saved versions stay intact; a fresh proposal
 requires Compile/Recompile.
 

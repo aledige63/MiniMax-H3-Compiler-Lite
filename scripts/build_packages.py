@@ -102,7 +102,7 @@ def build(output):
         # Check the actual payload, not only its file names. Generic loopback
         # addresses are expected; personal home directories and LAN IPs are not.
         for name, content in payload.items():
-            if re.search(rb'/Users/|192\.168\.\d+\.\d+|sk-(?:proj-)?[A-Za-z0-9_-]{24,}', content):
+            if re.search(rb'/[U]sers/|192\.168\.\d+\.\d+|sk-(?:proj-)?[A-Za-z0-9_-]{24,}', content):
                 raise ValueError(f'Possibile contenuto personale: {name}')
             if name.startswith(('app/', 'scripts/')) or name in {'start.py', 'requirements.lock'}:
                 if digest(content) != reference.get(name):

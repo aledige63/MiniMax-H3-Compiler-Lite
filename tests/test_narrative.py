@@ -40,9 +40,7 @@ class NarrativePlanTests(unittest.TestCase):
         result = render(inputs, self.proposal(parts).interpretation(), 'fixed-camera')
         detailed = result.prompt.split('detailed_description:\n')[1].split('\n\noverall_soundscape:')[0]
         self.assertIn('Maintain the following camera setup throughout the cut.', detailed)
-        self.assertIn('Use a medium close-up.', detailed)
-        self.assertIn('Use an eye-level angle.', detailed)
-        self.assertEqual(detailed.count('The camera holds a static shot.'), 1)
+        self.assertEqual(detailed.count('The camera holds a static, eye-level medium close-up.'), 1)
         self.assertIn('The scene opens with <Subject 1> sitting on the sofa.', detailed)
         for invalid in (parts[1:], [parts[1], parts[0], parts[2]], [parts[0], *parts]):
             with self.subTest(parts=invalid), self.assertRaises(StructuralError):

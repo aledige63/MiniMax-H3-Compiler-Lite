@@ -30,10 +30,10 @@ class CameraNotesTests(unittest.TestCase):
     def proposal(self, notes):
         return plan(self.parts).model_copy(update={'camera_notes_en': notes})
 
-    def test_arianna_note_and_two_seconds_are_inserted_at_the_pedestal_without_rewriting_action(self):
+    def test_Alex_note_and_two_seconds_are_inserted_at_the_pedestal_without_rewriting_action(self):
         inputs = CompileInput.model_validate(self.raw)
         interpretation = self.proposal({'c2': self.translation}).interpretation()
-        text = render(inputs, interpretation, 'arianna').prompt.split('detailed_description:\n')[1]
+        text = render(inputs, interpretation, 'Alex').prompt.split('detailed_description:\n')[1]
         self.assertEqual(text.count(self.translation), 1)
         self.assertEqual(text.count('After 2 seconds,'), 1)
         self.assertLess(text.index('After 2 seconds,'), text.index('moves upward in a pedestal move at slow speed.'))

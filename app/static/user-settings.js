@@ -16,9 +16,13 @@ export function createUserSettings(document, { request, commandId, reloadModels,
       ? t("Password attiva per tutti gli accessi, anche da questo computer.")
       : t("Protezione LAN esistente conservata. Applicando una password sarà protetto anche l’accesso locale.")
       : t("Accesso senza password. Puoi attivare la protezione per questo unico account.");
+    renderAddresses(policy);
+  }
+  function renderAddresses(policy) {
     $("access-urls").textContent = policy.lan_urls?.length
       ? t("Indirizzi del compilatore sulla LAN: ") + policy.lan_urls.join(" · ") : "";
   }
+  async function refreshAddresses() { renderAddresses(await request('/api/access/status')); }
   async function load(accessOnly = false) {
     const [config, policy] = await Promise.all([request("/api/connections"), request("/api/access/status")]);
     access = policy;
@@ -126,7 +130,7 @@ export function createUserSettings(document, { request, commandId, reloadModels,
       access && ($("access-enabled").checked !== access.enabled || $("current-password").value ||
         $("new-password").value || $("confirm-password").value));
   }
-  return { load, trial, refreshLanguage, hasUnsavedChanges };
+  return { load, trial, refreshLanguage, hasUnsavedChanges, refreshAddresses };
 
 }
 import { diagnostic, t, tr } from "./i18n.js";

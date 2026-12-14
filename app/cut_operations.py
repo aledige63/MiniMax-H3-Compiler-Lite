@@ -303,7 +303,7 @@ class CutOperations:
             known = {f"<Subject {u['subject']}>" for u in data.get("active_units", [])}
             known |= {f"<Picture {p.get('slot')}>" for p in data.get("pictures", []) if isinstance(p, dict)}
             known |= {f"<Audio {a.get('slot')}>" for a in data.get('audio_references', []) if isinstance(a, dict)}
-            known |= {f"<Video {v.get('slot')}>" for v in data.get('videos', []) if isinstance(v, dict) and (v.get('id') == (data.get('continuity') or {}).get('video_id') or (v.get('guidance') or {}).get('enabled'))}
+            known |= {f"<Video {v.get('slot')}>" for v in data.get('videos', []) if isinstance(v, dict) and v.get('cut_usage')!='exclude' and (v.get('id') == (data.get('continuity') or {}).get('video_id') or (v.get('guidance') or {}).get('enabled'))}
             tokens = re.findall(r"<(?:Subject|Picture|Video|Audio)[^>]*>", command.text)
             starts = re.findall(r"<(?:Subject|Picture|Video|Audio)", command.text)
             if set(tokens) - known or len(tokens) != len(starts):

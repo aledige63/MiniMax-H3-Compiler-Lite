@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
-from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from app.contracts import (AddItemCommand, AddSourceCommand, AttachMediaCommand, ConfirmVersionCommand,
@@ -24,7 +24,9 @@ from app.contracts import (AddItemCommand, AddSourceCommand, AttachMediaCommand,
 from app.contracts import AccessSettingsCommand, ConnectionSettingsCommand, ConnectionTrialCommand, EnhancementCommand, EnhancementApplyCommand
 from app.enhancement import Enhancement
 from app.updates import Updates
-from app.contracts import UpdateCheckCommand, UpdateInstallCommand
+from app.server_control import ServerControl
+from app.trusted_hosts import LanTrustedHostMiddleware
+from app.contracts import UpdateCheckCommand, UpdateInstallCommand, RestartCommand
 from app.connections import Connections
 from app.access import Access, loopback
 from app.media import MAX_UPLOAD_BYTES, MAX_AUDIO_BYTES, MediaStore, AudioStore
@@ -36,6 +38,8 @@ from app.jobs import JobWorker
 from app.repository import Repository, StoreError
 from app.validation import validation_messages
 from app.exporting import ExportService, text_document, print_document, filename
+from app.stage_import import StageImporter, StagePlanCommand, StageApplyCommand
+from app.stage_package import MAX_PACKAGE_BYTES
 
 
 def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, connection_factory=None,
@@ -54,12 +58,15 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
     exports = ExportService(repository)
     updates = Updates(root, repository, install_root=update_root, token=startup_token,
                       pending=startup_pending, trial=update_trial)
+    server_control = ServerControl(repository, updates)
+    stage_importer = StageImporter(repository)
     mutation_gate = asyncio.Lock()
 
     @asynccontextmanager
     async def lifespan(app):
         yield
         worker.close()
+        stage_importer.close()
 
     app = FastAPI(title="MiniMax H3 Compiler Lite", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.state.repository, app.state.worker, app.state.access = repository, worker, access
@@ -68,7 +75,9 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
     app.state.connections = connections
     app.state.exports = exports
     app.state.updates = updates
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]", *(allowed_hosts or [])])
+    app.state.server_control = server_control
+    app.state.stage_importer = stage_importer
+    app.add_middleware(LanTrustedHostMiddleware, lan=lan, allowed_hosts=["127.0.0.1", "localhost", "[::1]", *(allowed_hosts or [])])
 
     @app.middleware("http")
     async def local_origin(request, call_next):
@@ -90,6 +99,9 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
         if request.method not in {'GET', 'HEAD', 'OPTIONS'} and request.url.path.startswith('/api/') and not internal_update:
             # Include already-running writes in the barrier before accepting an update.
             async with mutation_gate:
+                if server_control.restarting and request.url.path != '/api/server/restart':
+                    return JSONResponse({'detail': {'code': 'restart_maintenance', 'message':
+                        'Riavvio in corso. I dati sono protetti; attendi il collegamento.'}}, status_code=503)
                 if (updates.installing or updates.startup_pending) and request.url.path != '/api/updates/install':
                     return JSONResponse({'detail': {'code': 'update_maintenance', 'message':
                         'Aggiornamento in corso. I dati sono protetti; attendi il riavvio.'}}, status_code=503)
@@ -146,6 +158,20 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
     @app.get('/api/access/status')
     def access_status(request: Request):
         return access.status(request)
+
+    @app.get('/api/server/status')
+    def server_status():
+        return server_control.status(inference_busy())
+
+    @app.post('/api/server/restart', status_code=202)
+    async def restart_server(request: Request):
+        command = await body(request, RestartCommand)
+        def submit():
+            with connections.lock, updates.lock:
+                return server_control.request(command, inference_busy())
+        state, admitted = await run_in_threadpool(submit)
+        return JSONResponse(state, status_code=202,
+                            background=BackgroundTask(server_control.shutdown) if admitted else None)
 
     @app.post('/api/access/login')
     async def login(request: Request, response: Response):
@@ -297,6 +323,7 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
         if inference_busy():raise StoreError('purge_busy','Attendi il termine del lavoro locale prima di eliminare definitivamente.',409)
         result=await run_in_threadpool(repository.purge,command)
         exports.invalidate(result['removed_ids'])
+        stage_importer.invalidate(result['removed_ids'])
         return result
 
     @app.post('/api/trash/cleanup')
@@ -310,6 +337,48 @@ def create_app(data_dir=None, client=None, *, lan=False, allowed_hosts=None, con
     @app.get('/api/cuts/{cut_id}/dialogues/preview')
     def preview_dialogues(cut_id: UUID):
         return repository.preview_dialogues(cut_id)
+
+    @app.post('/api/cuts/{cut_id}/stage/preview')
+    async def stage_preview(cut_id: UUID, request: Request):
+        try:
+            revision = int(request.headers.get('x-cut-revision', ''))
+        except ValueError:
+            raise StoreError('invalid_input', 'Specifica la revisione del cut per l’anteprima Stage.', 422) from None
+        await run_in_threadpool(stage_importer._state, cut_id, revision)
+        temporary = stage_importer.upload_directory()
+        try:
+            size = 0
+            with Path(temporary.name).joinpath('package.zip').open('xb') as output:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > MAX_PACKAGE_BYTES:
+                        raise StoreError('stage_invalid', 'Il pacchetto Stage supera 1 GiB.', 413)
+                    output.write(chunk)
+            return await run_in_threadpool(stage_importer.prepare, cut_id, revision, temporary)
+        except BaseException:
+            temporary.cleanup()
+            raise
+
+    @app.get('/api/cuts/{cut_id}/stage/{preview_id}/assets/{asset_id}')
+    def stage_asset(cut_id: UUID, preview_id: UUID, asset_id: str):
+        path, mime = stage_importer.asset(cut_id, preview_id, asset_id)
+        return FileResponse(path, media_type=mime)
+
+    @app.post('/api/cuts/{cut_id}/stage/{preview_id}/plan')
+    async def stage_plan(cut_id: UUID, preview_id: UUID, request: Request):
+        return await run_in_threadpool(stage_importer.plan, cut_id, preview_id, await body(request, StagePlanCommand))
+
+    @app.post('/api/cuts/{cut_id}/stage/{preview_id}/request-source')
+    async def stage_request_source(cut_id: UUID, preview_id: UUID, request: Request):
+        return await run_in_threadpool(stage_importer.request_source, cut_id, preview_id, await body(request, StagePlanCommand))
+
+    @app.post('/api/cuts/{cut_id}/stage/{preview_id}/apply')
+    async def stage_apply(cut_id: UUID, preview_id: UUID, request: Request):
+        return await run_in_threadpool(stage_importer.apply, cut_id, preview_id, await body(request, StageApplyCommand))
+
+    @app.delete('/api/cuts/{cut_id}/stage/{preview_id}')
+    def stage_dismiss(cut_id: UUID, preview_id: UUID):
+        return stage_importer.dismiss(cut_id, preview_id)
 
     @app.post('/api/cuts/{cut_id}/dialogues/import')
     async def import_dialogues(cut_id: UUID, request: Request):

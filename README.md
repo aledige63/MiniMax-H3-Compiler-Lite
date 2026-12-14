@@ -1,31 +1,10 @@
 # MiniMax H3 Compiler Lite
 
-**English** · [Italiano](README-IT.md)
+## Stable release 1.6.0
 
-A local web application for preparing MiniMax H3 prompts. Organize projects,
-scenes, cuts, Picture/Subject references, exact dialogue, camera direction and
-video guides. Review model proposals, keep manual versions, export TXT and
-print from the browser. Video generation takes place in your separate MiniMax
-H3 workflow.
+Stage import with preview and explicit mappings, editable requests with optional camera instructions, compact guides and consistent timelines. Direction fixes, library-trash management and controlled restart.
 
-> **AI service required:** to use the AI features, you need a local or remote
-> **Ollama** service with installed models, or an **OpenAI API key**.
-> Text generation and image analysis require suitable text and vision models.
-
-**MIT License — Copyright (c) 2026 aledige.** See [LICENSE](LICENSE) and
-[dependency notices](THIRD-PARTY-NOTICES.md).
-
-
-## Stable release 1.5.0
-
-Direction blocks at the cursor; lens, rendering and focus controls; four-level
-request enrichment; clothing sheets; unique reference names and library fixes.
-Assisted updates in Settings verify downloads, back up data and test startup
-before switching versions. Dedicated Windows x64 and Mac Apple Silicon ZIPs.
-
-[Download 1.5.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.5.0) ·
-[Quick guide](docs/GUIDA-1.5.0-EN.md) · [Assisted updates](docs/AGGIORNAMENTI-EN.md) ·
-[Release notes](docs/RELEASE-1.5.0-EN.md)
+[Download 1.6.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.6.0) · [Guide](docs/GUIDA-1.6.0-EN.md) · [Stage](docs/IMPORTAZIONE-STAGE-EN.md) · [Release notes](docs/RELEASE-1.6.0-EN.md)
 
 ## Download and install
 
@@ -72,7 +51,7 @@ supported delivery targets.
 
 Use the instructions for your computer. The examples create a local `Projects`
 folder under your user account. Keep source and working data outside folders
-synchronized by Drive, OneDrive or iCloud.
+synchronized by Drive, cloud sync or cloud sync.
 
 **Mac — Terminal**
 

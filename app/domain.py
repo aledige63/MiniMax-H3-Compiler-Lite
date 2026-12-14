@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+import math
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -266,6 +267,7 @@ class VideoReference(DTO):
     file_exists: bool = False
     linked_to_h3: bool = False
     confirmed: bool = False
+    cut_usage: Literal['use', 'exclude'] | None = Field(default=None, exclude_if=lambda value: value is None)
 
     @property
     def token(self): return f"<Video {self.slot}>"
@@ -353,6 +355,8 @@ class CompileInput(DTO):
     soundscape_text: str = Field(default="", exclude_if=lambda value: value == "")
     shot_presets: list[CameraPreset] = Field(default_factory=list, exclude_if=lambda value: not value)
     camera_blocks: list[CameraBlock] = Field(default_factory=list, exclude_if=lambda value: not value)
+    # Local provenance, never added to model_context. Omitted on historical inputs.
+    stage_imports: list[dict[str, Any]] = Field(default_factory=list, max_length=128, exclude_if=lambda value: not value)
 
     @model_validator(mode="before")
     @classmethod
@@ -465,7 +469,7 @@ class CompileInput(DTO):
             raise ValueError("ID e slot Video devono essere univoci nel cut.")
         if self.continuity.video_id and not any(v.id == self.continuity.video_id for v in self.videos):
             raise PydanticCustomError('video_error', "Il Video di continuità non è presente nel cut.")
-        if any(v.guidance and v.guidance.enabled and v.role not in VIDEO_GUIDE_ROLES for v in self.videos):
+        if any(v.cut_usage != 'exclude' and v.guidance and v.guidance.enabled and v.role not in VIDEO_GUIDE_ROLES for v in self.videos):
             raise PydanticCustomError('guide_error', 'Un Video di continuazione non è anche una guida: scegli il suo ruolo esplicitamente.')
         if any(v.id == self.continuity.video_id and v.role != 'continuation' for v in self.videos):
             raise PydanticCustomError('video_error', 'La continuazione richiede un Video con ruolo Continuazione; le guide non sono il video da proseguire.')
@@ -530,6 +534,21 @@ class CompileInput(DTO):
                 if missing:
                     raise ValueError(f"{label} — riferimenti non disponibili nel cut: {', '.join(sorted(missing))}. Controlla le associazioni oppure scegli un richiamo dal menu #.")
         validate_direction(self)
+        imported_action = {}
+        for receipt in self.stage_imports:
+            actions = receipt.get('full_action', {})
+            if not isinstance(actions, dict): raise ValueError('Metadati della durata Stage non validi: reimporta il pacchetto.')
+            imported_action.update(actions)
+        for video in self.active_video_guides:
+            coverage = imported_action.get(video.id)
+            if isinstance(coverage, dict) and coverage.get('media_id') == video.media_id:
+                duration = coverage.get('duration_s')
+                tolerance = coverage.get('tolerance_s')
+                if (type(duration) not in (int, float) or type(tolerance) not in (int, float)
+                        or not math.isfinite(duration) or not math.isfinite(tolerance) or tolerance < 0 or tolerance > 1):
+                    raise ValueError('Metadati della durata Stage non validi: reimporta il pacchetto.')
+                if self.declared_duration_s is None or abs(self.declared_duration_s - duration) > tolerance + 1e-6:
+                    raise ValueError('La guida Stage full_action deve coprire la durata dichiarata del cut. Rivedi la durata o importa un pacchetto coerente, senza retiming automatico.')
         validate_camera_blocks(self)
         cues = shot_cues(self.request, self.shot_presets, self.declared_duration_s)
         if cues and self.camera and self.camera.active:
@@ -572,6 +591,8 @@ class CompileInput(DTO):
         used |= {d.picture_id for u in self.included_units for d in u.physical_details}
         used |= {u.scale.picture_id for u in self.included_units if u.scale}
         used |= {p.id for p in self.active_picture_guides}
+        used |= {prop.source_picture_id for ref in [*self.active_picture_guides, *self.active_video_guides] for prop in ref.guidance.scene_props if prop.source_picture_id}
+        used |= {p.id for p in self.pictures or [] if p.role == 'environment' and f'<Picture {p.slot}>' in self.request}
         return [p for p in self.pictures or [] if not p.excluded and p.id in used]
 
     @property
@@ -580,11 +601,11 @@ class CompileInput(DTO):
 
     @property
     def active_video_guides(self) -> list[VideoReference]:
-        return [v for v in self.videos if v.role in VIDEO_GUIDE_ROLES and v.guidance and v.guidance.enabled]
+        return [v for v in self.videos if v.cut_usage != 'exclude' and v.role in VIDEO_GUIDE_ROLES and v.guidance and v.guidance.enabled]
 
     @property
     def active_videos(self) -> list[VideoReference]:
-        return [v for v in self.videos if v.id == self.continuity.video_id or v in self.active_video_guides]
+        return [v for v in self.videos if v.cut_usage != 'exclude' and (v.id == self.continuity.video_id or v in self.active_video_guides)]
 
 
 class Interpretation(DTO):

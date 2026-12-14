@@ -115,6 +115,7 @@ body.studio {height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direct
 .studio .save-state {font-size:10px}
 .studio .output-column {margin:0;min-height:0;display:grid;grid-template-rows:minmax(0,var(--proposal-share)) 7px minmax(0,1fr);background:var(--paper);overflow:hidden}
 .studio .output-column>.panel {display:flex;flex-direction:column;min-height:0;min-width:0;margin:0;padding:13px 15px;border:0;box-shadow:none;border-radius:0;background:var(--paper);overflow:hidden}
+.studio .output-column>.output-panel.failed {background:var(--failure-panel,#ffe5e5);box-shadow:inset 4px 0 #b42318}
 .studio .output-column .section-heading {margin-bottom:6px;gap:6px;flex-shrink:0}
 .studio .output-column .output-mark {display:none}
 .studio .output-column .output-meta {font-size:11px;margin:0 0 8px;flex-shrink:0;max-height:46px;overflow:auto}

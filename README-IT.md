@@ -1,31 +1,10 @@
 # MiniMax H3 Compiler Lite
 
-[English](README.md) · **Italiano**
+## Release stabile 1.6.0
 
-Applicazione web locale per preparare prompt MiniMax H3. Organizza progetti,
-scene, cut, riferimenti Picture/Subject, parlato esatto, regia e guide video.
-Permette di rivedere le proposte dei modelli, conservare versioni manuali,
-esportare TXT e stampare dal browser. La generazione video avviene nel workflow
-MiniMax H3 esterno.
+Importazione Stage con anteprima e associazioni esplicite, richiesta modificabile con camera facoltativa, guide compatte e timeline coerente. Correzioni della regia, gestione del cestino e riavvio controllato.
 
-> **Servizio AI necessario:** per usare le funzioni AI occorre un servizio
-> **Ollama locale o remoto** con modelli installati, oppure una **chiave API OpenAI**.
-> Generazione del testo e analisi delle immagini richiedono modelli adatti per testo e vision.
-
-**Licenza MIT — Copyright (c) 2026 aledige.** Vedere [LICENSE](LICENSE) e
-[note sulle dipendenze](THIRD-PARTY-NOTICES.md).
-
-
-## Release stabile 1.5.0
-
-Regia al cursore; ottica, resa e fuoco; arricchimento della richiesta a quattro
-livelli; abbigliamento multivista; nomi univoci e correzioni della libreria.
-Aggiornamenti assistiti da Impostazioni con download verificato, backup e prova
-prima del passaggio. ZIP dedicati Windows x64 e Mac Apple Silicon.
-
-[Scarica 1.5.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.5.0) ·
-[Guida rapida](docs/GUIDA-1.5.0-IT.md) · [Aggiornamenti](docs/AGGIORNAMENTI-IT.md) ·
-[Note di rilascio](docs/RELEASE-1.5.0-IT.md)
+[Download 1.6.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.6.0) · [Guide](docs/GUIDA-1.6.0-IT.md) · [Stage](docs/IMPORTAZIONE-STAGE-IT.md) · [Release notes](docs/RELEASE-1.6.0-IT.md)
 
 ## Scaricamento e installazione
 
@@ -72,7 +51,7 @@ dalle piattaforme previste per la distribuzione.
 
 Segui le istruzioni per il tuo computer. Gli esempi creano una cartella locale
 `Projects` nella tua cartella utente. Conserva sorgenti e archivio fuori dalle
-cartelle sincronizzate di Drive, OneDrive o iCloud.
+cartelle sincronizzate di Drive, cloud sync o cloud sync.
 
 **Mac — Terminale**
 

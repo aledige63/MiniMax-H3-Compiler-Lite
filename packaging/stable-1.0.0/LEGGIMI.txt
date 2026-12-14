@@ -19,7 +19,7 @@ Pubblicazione GitHub separata e non eseguita. Linux escluso.
 Requisiti: Windows 11 x64 e Python 3.12 x64 con launcher py installato.
 Python: https://www.python.org/downloads/windows/
 Estrai tutto lo ZIP in una cartella locale NUOVA, scrivibile, fuori da Drive,
-OneDrive o altre cartelle sincronizzate. Non sovrascrivere l'installazione vecchia.
+cloud sync o altre cartelle sincronizzate. Non sovrascrivere l'installazione vecchia.
 Il doppio clic su Avvia.cmd apre l'archivio predefinito; usa prima i comandi
 di WINDOWS-CHECK-IT.txt per scegliere l'archivio di prova ripristinato.
 Lascia aperta la finestra dei comandi. Ferma con Ctrl+C e attendi la chiusura.

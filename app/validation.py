@@ -1,6 +1,6 @@
 """Messaggi dei controlli preliminari, riferiti ai campi visibili del cut."""
 
-from app.direction import IMAGE_GUIDE_ROLES, VIDEO_GUIDE_ROLES
+from app.direction import IMAGE_GUIDE_ROLES, VIDEO_GUIDE_ROLES, video_cut_usage
 
 
 def reference_label(kind, item, index):
@@ -20,6 +20,7 @@ def blank(value):
 
 
 def enabled_guide(item):
+    if item.get('cut_usage') == 'exclude': return False
     guidance = item.get("guidance")
     return isinstance(guidance, dict) and guidance.get("enabled")
 
@@ -75,6 +76,15 @@ def completion_issues(data):
                         issues.append(f"{label} — usa Picture {picture.get('slot', '?')}, esclusa da questo cut: riattiva l’immagine oppure escludi anche il Subject.")
                 if data.get("pictures") is None and not source.get("linked_to_h3"):
                     issues.append(f"{label} — conferma il collegamento di Picture {source.get('picture_slot')} a H3.")
+    for ref in [*rows(data, 'pictures'), *rows(data, 'videos')]:
+        if ref.get('excluded') or not enabled_guide(ref): continue
+        for prop in rows(ref.get('guidance', {}), 'scene_props'):
+            if isinstance(prop.get('source_picture_id'), str):
+                used_pictures.add(prop['source_picture_id'])
+                if prop['source_picture_id'] in excluded_pictures:
+                    issues.append('Props — l’immagine di sfondo è esclusa: riattivala oppure modifica il collegamento del prop.')
+    for p in rows(data, 'pictures'):
+        if p.get('role') == 'environment' and f'<Picture {p.get("slot")}>' in (request or ''): used_pictures.add(p.get('id'))
     for index, picture in enumerate(rows(data, "pictures")):
         if picture.get('excluded') is True: continue
         guide_role = isinstance(picture.get("role"), str) and picture["role"] in IMAGE_GUIDE_ROLES
@@ -119,9 +129,17 @@ def completion_issues(data):
         continuity = {}
     for index, video in enumerate(rows(data, "videos")):
         guide = isinstance(video.get("role"), str) and video["role"] in VIDEO_GUIDE_ROLES and enabled_guide(video)
-        if video.get("id") != continuity.get("video_id") and not guide:
-            continue
         label = reference_label("Video", video, index)
+        usage = video_cut_usage(video, continuity.get('video_id'))
+        if usage == 'exclude':
+            if video.get('id') == continuity.get('video_id'):
+                issues.append(f'{label} — il Video escluso è ancora selezionato per la continuazione. Scegli un’altra sorgente oppure «Usa nel cut».')
+            continue
+        if usage != 'use':
+            issues.append(f'{label} — scegli «Usa nel cut» oppure «Escludi dal cut».')
+            continue
+        if video.get('id') != continuity.get('video_id') and not guide:
+            issues.append(f'{label} — hai scelto «Usa nel cut»: attiva la guida oppure seleziona il Video come sorgente di continuazione.')
         if blank(video.get("description_en", "the source clip for continuation")):
             issues.append(f"{label} — compila la descrizione del Video.")
         if not video.get("file_exists"):

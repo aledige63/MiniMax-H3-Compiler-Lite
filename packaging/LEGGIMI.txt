@@ -7,7 +7,7 @@ English: open README-EN.txt.
 Scarica lo ZIP adatto al computer ed estrailo completamente in una cartella
 locale scrivibile, per esempio una cartella MiniMax nella tua cartella utente.
 Non avviare il programma dentro lo ZIP. Evita cartelle sincronizzate da Drive,
-OneDrive o iCloud per il codice e per l'archivio di lavoro.
+cloud sync o cloud sync per il codice e per l'archivio di lavoro.
 
 Occorre Python 3.12 a 64 bit, installato separatamente:
 https://www.python.org/downloads/

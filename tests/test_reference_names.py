@@ -69,23 +69,23 @@ class ReferenceNameTests(unittest.TestCase):
         self.assertEqual(self.fake.calls, 0)
 
     def test_picture_and_subject_namespaces_and_projects_are_distinct(self):
-        self.assertEqual(self.add('picture', 'Arianna').status_code, 200)
-        self.assertEqual(self.add('unit', 'Arianna').status_code, 200)
+        self.assertEqual(self.add('picture', 'Alex').status_code, 200)
+        self.assertEqual(self.add('unit', 'Alex').status_code, 200)
         other = self.client.post('/api/projects', json=dict(command_id=str(uuid4()), expected_revision=0, name='Other')).json()
         cut = other['scenes'][0]['cuts'][0]['id']
         for kind in ['picture', 'unit']:
-            self.assertEqual(self.check(kind, 'Arianna', other['id']).status_code, 200)
-            self.assertEqual(self.add(kind, 'Arianna', cut).status_code, 200)
+            self.assertEqual(self.check(kind, 'Alex', other['id']).status_code, 200)
+            self.assertEqual(self.add(kind, 'Alex', cut).status_code, 200)
 
     def test_check_is_readonly_and_duplicates_are_rejected_across_scenes(self):
-        self.add('picture', 'Arianna'); self.add('unit', 'Arianna')
+        self.add('picture', 'Alex'); self.add('unit', 'Alex')
         second = self.create_cut(new_scene=True)
         before = self.snapshot()
         for kind in ['picture', 'unit']:
-            self.assertEqual(self.check(kind, 'Arianna').status_code, 422)
+            self.assertEqual(self.check(kind, 'Alex').status_code, 422)
             self.assertEqual(self.check(kind, 'New name').status_code, 200)
             self.assertEqual(self.check(kind, '  ').status_code, 422)
-            self.assertEqual(self.add(kind, 'ARIANNA', second).status_code, 422)
+            self.assertEqual(self.add(kind, 'Alex', second).status_code, 422)
         self.assertEqual(self.snapshot(), before)
 
     def test_invalid_renames_preserve_the_entire_saved_cut_and_library(self):
@@ -115,7 +115,7 @@ class ReferenceNameTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
 
     def test_trashed_references_reserve_names_and_restore_keeps_identity(self):
-        self.add('picture', 'Arianna'); self.add('unit', 'Arianna')
+        self.add('picture', 'Alex'); self.add('unit', 'Alex')
         project = self.view()['project_id']
         for kind, key in [('picture', 'pictures'), ('unit', 'units')]:
             library = self.client.get(f'/api/projects/{project}/library').json(); item = library[key][0]
@@ -124,14 +124,14 @@ class ReferenceNameTests(unittest.TestCase):
                 return self.client.put(f"/api/projects/{project}/library/{kind}/{item['id']}/trash", json=dict(
                     command_id=str(uuid4()), expected_revision=revision, expected_reference_revision=item['revision'], trashed=value))
             self.assertEqual(trash(True).status_code, 200)
-            self.assertEqual(self.add(kind, 'ARIANNA').status_code, 422)
-            self.assertEqual(self.check(kind, 'arianna').status_code, 422)
+            self.assertEqual(self.add(kind, 'Alex').status_code, 422)
+            self.assertEqual(self.check(kind, 'Alex').status_code, 422)
             self.assertEqual(trash(False).status_code, 200)
             restored = self.client.get(f'/api/projects/{project}/library').json()[key][0]
             self.assertEqual(restored['id'], item['id'])
 
     def test_same_reference_can_be_reused_in_another_scene_without_duplicate_identity(self):
-        self.add('picture', 'Arianna'); self.add('unit', 'Arianna')
+        self.add('picture', 'Alex'); self.add('unit', 'Alex')
         view = self.view(); picture = view['draft_input']['pictures'][0]
         raw = view['draft_input']; raw['active_units'][0]['sources'] = [dict(picture_id=picture['id'], attribute='identity')]
         self.assertEqual(self.save(raw).status_code, 200)
@@ -150,7 +150,7 @@ class ReferenceNameTests(unittest.TestCase):
         with self.app.state.repository.transaction() as db:
             state = self.app.state.repository._load(db, self.cut)
             for kind, key, table in [('picture', 'pictures', 'project_references'), ('unit', 'active_units', 'project_units')]:
-                for item, name in zip(state['draft_input'][key], ['Arianna', 'Arianna', '']):
+                for item, name in zip(state['draft_input'][key], ['Alex', 'Alex', '']):
                     item['name'] = name
                     identity = item['id'] if kind == 'picture' else state['unit_bindings'][str(item['subject'])]
                     data = json.loads(db.execute(f'SELECT data FROM {table} WHERE id=?', (identity,)).fetchone()[0]); data['name'] = name
@@ -161,8 +161,8 @@ class ReferenceNameTests(unittest.TestCase):
         self.assertEqual(self.save(raw).status_code, 200)
         self.assertEqual(self.view()['versions'], before['versions'])
         for kind, key in [('picture', 'pictures'), ('unit', 'active_units')]:
-            self.assertEqual(self.add(kind, 'Arianna').status_code, 422)
-            raw = self.view()['draft_input']; raw[key][1]['name'] = 'Arianna alternate'; raw[key][2]['name'] = 'Named now'
+            self.assertEqual(self.add(kind, 'Alex').status_code, 422)
+            raw = self.view()['draft_input']; raw[key][1]['name'] = 'Alex alternate'; raw[key][2]['name'] = 'Named now'
             response = self.save(raw)
             self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(self.view()['versions'], before['versions'])
@@ -181,14 +181,14 @@ class ReferenceNameTests(unittest.TestCase):
             except StoreError as exc:
                 return exc.code
         with ThreadPoolExecutor(max_workers=2) as pool:
-            first = pool.submit(add, repo1, self.cut, 'Arianna')
-            second = pool.submit(add, repo2, other, ' ARIANNA ')
+            first = pool.submit(add, repo1, self.cut, 'Alex')
+            second = pool.submit(add, repo2, other, ' Alex ')
             self.assertCountEqual([first.result(), second.result()], ['created', 'reference_name_duplicate'])
         library = self.client.get(f"/api/projects/{self.view()['project_id']}/library").json()
         self.assertEqual(len(library['pictures']), 1)
 
     def test_named_creation_is_idempotent_and_other_item_types_need_no_name(self):
-        payload = self.command(kind='picture', name='Arianna')
+        payload = self.command(kind='picture', name='Alex')
         first = self.client.post(f'/api/cuts/{self.cut}/items', json=payload)
         self.assertEqual(first.status_code, 200, first.text)
         self.assertEqual(self.client.post(f'/api/cuts/{self.cut}/items', json=payload).json(), first.json())

@@ -10,7 +10,8 @@ function fixture(library,overrides={}) {
   const ui={
     el(tag,className,text){return {tag,className,text,children:[],append(...nodes){this.children.push(...nodes);}};},
     button(text,className,click){const node={text,click,setAttribute(key,value){this[key]=value;}};controls.push(node);return node;},
-    roleLabel:role=>role, choose:(...args)=>actions.push(['choose',...args]),setTrash:(...args)=>actions.push(['trash',...args])
+    roleLabel:role=>role, choose:(...args)=>actions.push(['choose',...args]),setTrash:(...args)=>actions.push(['trash',...args]),
+    purge:(...args)=>actions.push(['purge',...args])
   };
   return {rows:renderLibraryRows(library,state,ui),controls,actions};
 }
@@ -24,6 +25,15 @@ test('il cestino agisce su ID di libreria e offre ripristino per immagini e Subj
   assert.equal(trash.controls.some(c=>c.text.startsWith('Usa')),false);
   trash.controls.find(c=>c['aria-label']==='Ripristina immagine Giacca').click();
   assert.deepEqual(trash.actions,[['trash','picture',item,false]]);
+});
+
+test('eliminazione definitiva solo nel cestino, per UUID e disabilitata durante le richieste',()=>{
+  assert.equal(fixture({pictures:[item],units:[unit]}).controls.some(c=>c.text==='Elimina definitivamente'),false);
+  const trash=fixture({trashed_pictures:[item],trashed_units:[unit]},{trashed:true,canReuse:false});
+  trash.controls.find(c=>c['aria-label']==='Elimina definitivamente immagine Giacca').click();
+  trash.controls.find(c=>c['aria-label']==='Elimina definitivamente Subject Persona').click();
+  assert.deepEqual(trash.actions,[['purge','picture',item],['purge','unit',unit]]);
+  assert.ok(fixture({trashed_pictures:[item],trashed_units:[unit]},{trashed:true,busy:true}).controls.every(c=>c.disabled));
 });
 
 test('un Subject con immagini cestinate non può essere riusato e spiega il ripristino',()=>{

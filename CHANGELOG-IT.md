@@ -1,5 +1,17 @@
 # Registro delle modifiche
 
+## 1.6.0 — 14 dicembre 2026
+
+- **Importa da Stage**: ZIP e checksum verificati, anteprima dei media, associazioni esplicite a Subject e ambiente, applicazione protetta alla bozza e reimportazione con confronto. Guide inizialmente inattive; nessuna analisi o compilazione automatica.
+- **Richiesta da Stage**: importazione della sola descrizione oppure preparazione della base insieme ai media. Testo modificabile, inserimento al cursore e sostituzione protetta del precedente passaggio importato. Scelta facoltativa, spenta per default, per includere anche le istruzioni camera.
+- **Guide e ambiente**: descrizioni compatte, oggetti già presenti collegabili alla Picture Ambiente e scelta esplicita se adattare la disposizione Stage. Le modifiche alla richiesta prevalgono sulla vecchia base; nessuna deduzione automatica delle azioni umane dalla sola geometria.
+- **Timeline**: con base completa e camera importate, invariate e con provenienza verificata, le clausole temporizzate riconosciute già presenti non vengono ripetute nella guida. Dettagli diversi, istruzioni sconosciute e note manuali si conservano.
+- **Regia e compilazione**: segmenti narrativi più vincolati, camera formulata con le sole scelte esplicite, token guida coerenti, diagnostica persistente e scelta esplicita sull'uso dei Video.
+- **Gestione**: eliminazione definitiva protetta dal cestino della libreria, riavvio controllato dall'interfaccia, correzioni LAN e rotazione facoltativa dei backup con checkpoint e tre copie verificate.
+
+[Release 1.6.0](docs/RELEASE-1.6.0-IT.md)
+
+
 ## 1.5.0 — 2 dicembre 2026, preparata e non pubblicata
 
 - Aggiornamenti assistiti da Impostazioni: verifica, backup, prova su copia dati, riavvio e recupero; pacchetto Mac dedicato oltre a Windows.

@@ -88,7 +88,7 @@ class M4DomainTests(unittest.TestCase):
         self.assertNotIn('<Audio',prompt);self.assertEqual(model_context(data)['continuity']['source_video'],'<Video 2>')
 
     def test_unselected_video_stays_out_of_prompt_and_unknown_video_tokens_block(self):
-        raw=context_input();raw['videos']=[dict(id='v1',slot=1)]
+        raw=context_input();raw['videos']=[dict(id='v1',slot=1,cut_usage='exclude')]
         data=CompileInput.model_validate(raw)
         self.assertNotIn('videos',model_context(data));self.assertNotIn('<Video',render(data,self.plan(),'unused').prompt)
         raw['request']+=' <Video 1>'
