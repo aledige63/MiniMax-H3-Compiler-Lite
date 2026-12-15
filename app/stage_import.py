@@ -19,7 +19,8 @@ from app.direction import GuideUsage, GuideMapping, SceneProp
 from app.library import reference_name_key
 from app.stage_package import inspect_package, sha, plain, prompt_for, MAX_PACKAGE_BYTES
 from app.store import StoreError, digest
-from app.stage_description import inspect_description, selected_parts, compose, compose_request, validate_edit
+from app.stage_description import inspect_description, selected_parts, compose, compose_request, validate_edit, group_warnings
+from app.stage_semantic import inspect_semantic_map, make_binding
 
 
 class StageGuideChoice(DTO):
@@ -139,6 +140,13 @@ class StageImporter:
             except (KeyError, TypeError, ValueError):
                 record['description'] = None
                 record['description_error'] = 'Struttura della descrizione Stage non valida.'
+            record.update(semantic_map=None, semantic_map_error=None)
+            try:
+                record['semantic_map'] = inspect_semantic_map(record)
+            except StoreError as error:
+                record['semantic_map_error'] = error.message
+            except (KeyError, TypeError, ValueError):
+                record['semantic_map_error'] = 'Struttura della mappa semantica Stage non valida.'
             record.update(temporary=temporary, cut_id=str(cut_id), revision=revision, created=self.clock(), ids={})
             history = self._history(state)
             manifest = record['manifest']
@@ -222,6 +230,10 @@ class StageImporter:
         return dict(manifest=manifest, package_sha256=record['package_sha256'], revision=record['revision'],
                     already_imported=bool(same), previous=prior, suggested_mappings=suggestions, scene_objects=objects,
                     description=record['description'], description_error=record['description_error'], description_previous=description_prior,
+                    group_warnings=group_warnings(record),
+                    description_warnings=copy.deepcopy([w for w in (record['description'] or {}).get('limitations', []) if not w['blocking']]),
+                    semantic_map_status='valid' if record['semantic_map'] else 'invalid' if record['semantic_map_error'] else 'absent',
+                    semantic_map_error=record['semantic_map_error'],
                     request_previous=request_prior,
                     description_already_imported=any(p['export_id'] == manifest['export_id'] and p.get('mode') == 'description' for p in history),
                     imported_modes=sorted({p.get('mode', 'media') for p in history if p['origin'] == origin_key(manifest)}),
@@ -294,9 +306,12 @@ class StageImporter:
             if command.prepare_request:
                 raise StoreError('stage_invalid', 'La richiesta di base accompagna l’importazione con media. Usa la proposta della modalità solo descrizione.', 422)
             return self._description_plan(record, state, command, raw, preview)
-        blockers, warnings, changes = [], [], []
+        blockers, warnings, changes = [], [w['text_en'] for w in preview['group_warnings']], []
+        warnings.extend(w['text_en'] for w in preview['description_warnings'])
+        if record['semantic_map_error']:
+            warnings.append('Ottimizzazione semantica non disponibile: ' + record['semantic_map_error'])
         if preview['already_imported'] and not command.replace_previous:
-            return dict(already_imported=True, blockers=[], warnings=['Questo pacchetto Stage è già importato. Nessun duplicato creato.'], changes=[], plan_hash=digest([record['package_sha256'], command.model_dump(mode='json')]))
+            return dict(already_imported=True, blockers=[], warnings=warnings + ['Questo pacchetto Stage è già importato. Nessun duplicato creato.'], changes=[], plan_hash=digest([record['package_sha256'], command.model_dump(mode='json')]))
         prior = preview['previous']
         if 'description' in preview['imported_modes'] and not command.mode_change_confirmed:
             blockers.append('Conferma il passaggio a una modalità diversa dopo il confronto con la richiesta e le guide esistenti.')
@@ -402,6 +417,10 @@ class StageImporter:
             updates.append((kind, reference, asset, key))
             refs[key] = dict(reference_id=reference['id'], kind=kind, media_sha256=asset['sha256'],
                              content_hash=digest(content(reference)), asset_id=asset['id'], source_prompt_sha256=record['assets'][guide['prompt_asset_id']]['sha256'] if guide.get('prompt_asset_id') else None)
+            if preview['group_warnings']:
+                refs[key]['group_warnings'] = copy.deepcopy(preview['group_warnings'])
+            if preview['description_warnings']:
+                refs[key]['description_warnings'] = copy.deepcopy(preview['description_warnings'])
             if kind == 'video' and guide['role'] in {'subject_motion','camera_and_subject_motion'}:
                 refs[key]['opening_states'] = {f['guide_label']: dict(presence=f['initial_state']['presence'],
                                               pose_en=(f['initial_state'].get('pose') or {}).get('description_en'))
@@ -450,10 +469,18 @@ class StageImporter:
         request_base = None
         if command.prepare_request:
             request_base = self._base_request_plan(record, state, command, raw, preview, blockers, warnings)
+            semantic = make_binding(record, command, request_base['source_text'],
+                                    lambda partial: self._request_source(record | dict(description=partial), state, command))
+            if semantic:
+                request_base['semantic_map_sha256'] = semantic['map_sha256']
+                for kind, _, asset, key in updates:
+                    if kind == 'video' and any(g['asset_id'] == asset['id'] and g.get('prompt_asset_id') == semantic['guide_asset_id'] for g in manifest['guides']):
+                        refs[key]['semantic_map'] = copy.deepcopy(semantic)
             public.update(request_before=command.input.get('request', ''), request_after=raw.get('request', ''),
                           request_source=request_base['source_text'], request_proposal=request_base['inserted_text'],
                           request_include_camera=request_base['include_camera'],
                           blockers=list(dict.fromkeys(blockers)))
+        public['warnings'] = list(dict.fromkeys(warnings))
         public['plan_hash'] = digest([record['package_sha256'], command.model_dump(mode='json', exclude={'command_id', 'plan_hash', 'confirmed'}), public])
         return public | dict(_input=raw, _updates=updates, _references=refs, _request_base=request_base)
 
@@ -524,11 +551,13 @@ class StageImporter:
             raise StoreError('stage_description_invalid', record['description_error'] or 'Questo pacchetto non contiene una descrizione autonoma.', 422)
         if command.guides:
             raise StoreError('stage_invalid', 'La sola descrizione non importa guide o slot.', 422)
-        blockers, warnings = [], []
+        blockers, warnings = [], [w['text_en'] for w in preview['group_warnings']]
+        if record['semantic_map_error']:
+            warnings.append('Ottimizzazione semantica non disponibile: ' + record['semantic_map_error'])
         if any(choice.environment_layout for choice in command.scene_objects.values()):
             blockers.append('L’adattamento dello sfondo alla guida richiede l’importazione con media Stage.')
         if preview['description_already_imported'] and not command.replace_previous:
-            return dict(already_imported=True, blockers=[], warnings=[], changes=[], plan_hash=digest([record['package_sha256'], command.model_dump(mode='json')]))
+            return dict(already_imported=True, blockers=[], warnings=warnings, changes=[], plan_hash=digest([record['package_sha256'], command.model_dump(mode='json')]))
         parts = selected_parts(description, command.include_camera)
         required = {p['figure_id'] for p in parts if p['kind'] == 'figure'}
         units = {u['subject'] for u in raw.get('active_units', []) if not u.get('excluded')}
@@ -608,6 +637,7 @@ class StageImporter:
                       description_source=source, description_proposal=inserted, request_before=before, request_after=after,
                       completeness=description['completeness'], limitations=[l for _, l in remaining],
                       duration_before=command.input.get('declared_duration_s'), duration_after=raw.get('declared_duration_s'))
+        public['warnings'] = list(dict.fromkeys(warnings))
         public['plan_hash'] = digest([record['package_sha256'], command.model_dump(mode='json', exclude={'command_id', 'plan_hash', 'confirmed'}), public])
         return public | dict(_input=raw, _updates=[], _references={}, _description=dict(source_text=source, edited_text=proposed,
                              inserted_text=inserted, include_camera=command.include_camera, placement=command.placement,
@@ -690,6 +720,8 @@ class StageImporter:
                         state.setdefault('reference_revisions', {})[reference['id']] = revision
                     else:
                         reference['media_id'] = media['id']
+                        if 'semantic_map' in references[key]:
+                            references[key]['semantic_media_id'] = media['id']
                         if reference['id'] not in state.setdefault('video_ids', []): state['video_ids'].append(reference['id'])
                     references[key]['content_hash'] = digest(content(reference))
                 from app.repository import now
@@ -704,6 +736,17 @@ class StageImporter:
                                scene_objects={identity: choice.model_dump() for identity, choice in command.scene_objects.items()},
                                full_action={r['id']: dict(media_id=r['media_id'], duration_s=r['duration_s'], tolerance_s=1 / float(record['media'][a['id']]['fps']))
                                             for kind, r, a, _ in plan['_updates'] if kind == 'video'})
+                extensions = record['manifest'].get('extensions', {})
+                if 'stage.object_structure' in extensions:
+                    receipt['object_structure'] = copy.deepcopy(extensions['stage.object_structure'])
+                    receipt['source_scene_objects'] = copy.deepcopy(extensions.get('stage.scene_objects', []))
+                if 'stage.light' in extensions:
+                    receipt['light'] = copy.deepcopy(extensions['stage.light'])
+                if group_warnings(record):
+                    receipt['group_warnings'] = group_warnings(record)
+                description_warnings = [w for w in (record['description'] or {}).get('limitations', []) if not w['blocking']]
+                if description_warnings:
+                    receipt['description_warnings'] = copy.deepcopy(description_warnings)
                 if command.mode == 'description': receipt['description'] = plan['_description']
                 elif plan.get('_request_base'): receipt['request_base'] = plan['_request_base']
                 raw.setdefault('stage_imports', []).append(receipt)

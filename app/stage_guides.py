@@ -7,6 +7,7 @@ remain. Stored inputs, source text and historical prompts never change.
 import hashlib
 import re
 from app.store import digest
+from app.stage_semantic import retained_guide
 
 
 IMAGE_HEADER = ('Use this image as a composition guide for the {phase} frame of the shot. '
@@ -17,6 +18,22 @@ VIDEO_HEADERS = {
     'Use the reference video as a combined guide for camera movement and the movement of the mapped characters. Follow its timing, trajectory, changes of orientation and evolving framing.',
 }
 PROP_DECLARATION = re.compile(r'^The (?P<shape>.+?) represents (?:a|an) (?P<name>.+?) in the final scene(?P<dimensions> \(about [^\n]+?\))?\. Replace it with the intended (?P=name), consistent with the scene\'s visual style; do not reproduce the (?P=shape)\.$')
+GROUP_PROP_DECLARATION = re.compile(r'^The (?P<shape>(?:gray|simple 3D) blocks) represent (?:a|an) (?P<name>.+?) in the final scene(?P<dimensions> \(about [^\n]+?\))?\. Replace them with the intended (?P=name), consistent with the scene\'s visual style; do not reproduce the (?P=shape)\.$')
+
+
+def prop_declaration(line):
+    return PROP_DECLARATION.fullmatch(line) or GROUP_PROP_DECLARATION.fullmatch(line)
+
+
+def prop_verb(shape):
+    # These are the two declared Stage group shapes, not a plural-language parser.
+    return 'mark' if shape.lower() in {'the gray blocks', 'the simple 3d blocks'} else 'marks'
+
+
+def known_image_header(line, phase, mappings):
+    header = IMAGE_HEADER.format(phase=phase)
+    return line == header or (len(mappings) == 1 and line == header.replace(
+        'the mapped characters.', f'the character mapped to {mappings[0].figure.strip()}.'))
 
 
 def known_video_header(line, mappings):
@@ -24,10 +41,13 @@ def known_video_header(line, mappings):
         return True
     # The single-character exporter names the mapped proxy in its header.
     # Accept only that exact template and the declared mapping, never free prose.
-    return len(mappings) == 1 and line == (
+    return len(mappings) == 1 and line in {(
         'Use the reference video as a combined guide for camera movement and the movement of '
         f'the character mapped to {mappings[0].figure.strip()}. '
-        'Follow its timing, trajectory, changes of orientation and evolving framing.')
+        'Follow its timing, trajectory, changes of orientation and evolving framing.'), (
+        'Use the reference video as a combined guide for camera movement and '
+        f'the character mapped to {mappings[0].figure.strip()}. '
+        'Follow its timing and evolving framing, and the character’s position and orientation.')}
 
 
 def compact_motion_guide(data, reference):
@@ -298,7 +318,7 @@ def stage_source(data, reference, kind):
 
 def declared_props(source):
     return [dict(name=m['name'], shape='the ' + m['shape'], dimensions=m['dimensions'])
-            for line in source.splitlines() if (m := PROP_DECLARATION.fullmatch(line))]
+            for line in source.splitlines() if (m := prop_declaration(line))]
 
 
 def legacy_prop(prop, tail):
@@ -317,26 +337,34 @@ def legacy_prop(prop, tail):
 
 def prop_instruction(prop, data):
     name, shape = prop['name'], prop['shape']
+    verb = prop_verb(shape)
     shape = shape[:1].upper() + shape[1:]
     if prop['relation'] == 'existing':
         picture = next((p for p in data.active_pictures if p.id == prop.get('source_picture_id')), None)
         where = f'<Picture {picture.slot}>' if picture else 'the supplied environment'
         locator = f' ({prop["locator_en"].strip()})' if prop.get('locator_en', '').strip() else ''
         if prop.get('environment_layout') == 'adapt_to_stage':
-            return f'{shape} marks the existing {name} from {where}{locator}; adapt its placement and perspective to the guide, preserving support contacts without adding a duplicate.'
-        return f'{shape} marks the {name} already present in {where}{locator}; use that existing object without adding a duplicate.'
+            return f'{shape} {verb} the existing {name} from {where}{locator}; adapt its placement and perspective to the guide, preserving support contacts without adding a duplicate.'
+        return f'{shape} {verb} the {name} already present in {where}{locator}; use that existing object without adding a duplicate.'
     scope = 'additional to the separately supplied environment' if prop['relation'] == 'additional' else 'in the scene'
-    return f'{shape} marks a {name} {scope}.'
+    return f'{shape} {verb} a {name} {scope}.'
 
 
 def compact_stage_guide(data, reference, kind):
     original = stage_source(data, reference, kind)
     if original is None: return None
     source, tail, binding = original
+    initial_size_names = {w.get('name') for w in (binding.get('group_warnings') or [])
+                          if isinstance(w, dict) and w.get('code') == 'group_part_moves' and w.get('blocking') is False}
     lines = source.splitlines()
     phase = 'opening' if reference.role == 'initial_composition' else 'closing'
-    if kind == 'picture' and (not lines or lines[0] != IMAGE_HEADER.format(phase=phase)): return None
+    if kind == 'picture' and (not lines or not known_image_header(lines[0], phase, reference.guidance.mappings)): return None
     if kind == 'video' and (not lines or not known_video_header(lines[0], reference.guidance.mappings)): return None
+    semantic_source = None
+    if kind == 'video' and request_timeline_source(data, reference) is not None:
+        semantic_source = retained_guide(source, binding, stage_request_base(data, original), reference)
+        if semantic_source is not None:
+            lines = semantic_source.splitlines()
     mappings = reference.guidance.mappings
     # Short aliases are used only when they remain unique, even for same-color figures.
     aliases = [re.sub(r' named "[^"]+"$', '', m.figure.strip()).replace(' mannequin', ' figure') for m in mappings]
@@ -357,6 +385,12 @@ def compact_stage_guide(data, reference, kind):
     labels = [m.figure.strip() for m in mappings]
     # Match the exporter's declaration structure for any names/colors, never free prose.
     def standard_proxy_line(line):
+        if len(labels) == 1:
+            head = labels[0][:1].upper() + labels[0][1:]
+            suffix = ' Its identity, appearance, clothing and environment come from separate references.'
+            if line in {head + ' stands in for its assigned character.' + suffix,
+                        head + " represents its assigned character's position and orientation." + suffix}:
+                return True
         if len(labels) == 1 and line == (
                 labels[0][:1].upper() + labels[0][1:] +
                 " represents its assigned character's movement, position and orientation. "
@@ -392,14 +426,14 @@ def compact_stage_guide(data, reference, kind):
         return not re.sub(r'\b(?:and|or)\b|[,\s]', '', remaining)
     details = []
     for line in lines[1:]:
-        if standard_proxy_line(line) or standard_render_line(line) or line in boilerplate or PROP_DECLARATION.fullmatch(line): continue
+        if standard_proxy_line(line) or standard_render_line(line) or line in boilerplate or prop_declaration(line): continue
         for before, after in sorted(replacements, key=lambda pair: len(pair[0]), reverse=True): line = line.replace(before, after)
         if kind == 'picture' and line.startswith('Pose of '): line = phase.capitalize() + ' pose of ' + line[len('Pose of '):]
         details.append(line)
     if kind == 'video':
         details = compact_video_details(details, mappings, human_motion_subjects(data, reference))
         timeline_source = request_timeline_source(data, reference)
-        if timeline_source is not None:
+        if timeline_source is not None and semantic_source is None:
             details = compact_request_timeline(details, timeline_source)
     if kind == 'picture':
         tokens = list(dict.fromkeys(f'<Subject {m.subject}>' for m in mappings if m.subject is not None))
@@ -428,7 +462,7 @@ def compact_stage_guide(data, reference, kind):
             if prop['relation'] == 'existing' and where and not prop.get('environment_layout'):
                 locator = prop.get('locator_en', '').strip()
                 note = f' ({locator})' if locator and locator.casefold() != prop['name'].casefold() else ''
-                marks.append(f'{prop["shape"]} marks the existing {prop["name"]} in {where}{note}')
+                marks.append(f'{prop["shape"]} {prop_verb(prop["shape"])} the existing {prop["name"]} in {where}{note}')
             else:
                 marks.append(prop_instruction(prop, data).removesuffix('.'))
         parts.append(f'<Picture {reference.slot}> provides only the {role}' + (': ' + '; '.join(marks) if marks else '') + '.')
@@ -459,7 +493,8 @@ def compact_stage_guide(data, reference, kind):
     # Existing objects retain their reference dimensions; Stage block sizes are not target furniture dimensions.
     for prop in props:
         if prop.get('dimensions') and not any(p['name'] == prop['name'] and p['relation'] == 'existing' for p in selected_props):
-            parts.append(f'The {prop["name"]} measures {prop["dimensions"].removeprefix(" (").removesuffix(")")}.')
+            prefix = 'At the opening (time 0), the ' if prop['name'] in initial_size_names else 'The '
+            parts.append(f'{prefix}{prop["name"]} measures {prop["dimensions"].removeprefix(" (").removesuffix(")")}.')
     parts.extend((details if kind == 'video' else []) + custom)
     if kind == 'picture':
         parts.append(compact_image_exclusion(props, mappings))

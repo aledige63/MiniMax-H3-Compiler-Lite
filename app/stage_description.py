@@ -68,6 +68,14 @@ def inspect_description(record):
         text_value(item.get('text_en'))
         if item.get('figure_id') is not None and item['figure_id'] not in figures: fail('Figura della limitazione sconosciuta.')
         if item.get('object_id') is not None and item['object_id'] not in objects: fail('Oggetto della limitazione sconosciuto.')
+        if item['code'] == 'group_part_moves':
+            group = next((o for o in record['manifest'].get('extensions', {}).get('stage.scene_objects', []) if o['id'] == item.get('object_id')), None)
+            if (not group or group.get('object_type') != 'group' or group.get('parts_move_during_shot') is not True
+                    or item['section'] != 'composition' or item['blocking']):
+                fail('La limitazione sui membri in movimento non corrisponde al gruppo Stage.')
+    for group in record['manifest'].get('extensions', {}).get('stage.scene_objects', []):
+        if group.get('parts_move_during_shot') is True and sum(l['code'] == 'group_part_moves' and l.get('object_id') == group['id'] for l in limitations) != 1:
+            fail('Serve una sola limitazione group_part_moves per ogni gruppo Stage con membri in movimento.')
     expected = 'incomplete' if any(l['blocking'] for l in limitations) else 'approximate' if limitations else 'complete'
     if data.get('completeness') != expected: fail('Completezza e limitazioni Stage incoerenti.')
     if extension.get('text_asset_id') is not None:
@@ -78,6 +86,19 @@ def inspect_description(record):
                           else len(next(f.get('name') or f['guide_label'] for f in record['manifest']['figures'] if f['id'] == p['figure_id'])) for p in parts)
     if original_length > MAX_TEXT: fail('La descrizione Stage supera 10.000 caratteri.')
     return data
+
+
+def group_warnings(record):
+    """Use explicit manifest flags even when optional text mode is unavailable."""
+    limitations = (record.get('description') or {}).get('limitations', [])
+    result = []
+    for group in record['manifest'].get('extensions', {}).get('stage.scene_objects', []):
+        if group.get('parts_move_during_shot') is not True: continue
+        item = next((l for l in limitations if l['code'] == 'group_part_moves' and l.get('object_id') == group['id']), None)
+        fallback = dict(code='group_part_moves', section='composition', blocking=False, object_id=group['id'],
+                        text_en=f'A piece of "{group["name"]}" moves during the shot: its size and description refer to the opening (time 0) only, not to its later positions.')
+        result.append(dict(item or fallback, name=group['name'], source='description' if item else 'manifest'))
+    return result
 
 
 def selected_parts(description, include_camera):

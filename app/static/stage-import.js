@@ -1,5 +1,5 @@
 import {t} from './i18n.js';
-import {environmentPictures,environmentLayoutChoices,environmentLayoutHelp,setEnvironmentLayout} from './stage-props.js?v=2';
+import {environmentPictures,environmentLayoutChoices,environmentLayoutHelp,setEnvironmentLayout} from './stage-props.js?v=4';
 
 export const stageSnapshotKey = value => JSON.stringify([value?.cutId,value?.revision,value?.input]);
 
@@ -82,6 +82,9 @@ export function createStageDialog({snapshot,getSnapshot,request,newCommandId,el,
     const manifest=preview.manifest;
     body.append(el('p','',`${manifest.origin.project_name} · Stage ${manifest.producer.version}`));
     if(manifest.timeline)body.append(el('p','field-help',`${manifest.timeline.duration_s} s · ${manifest.timeline.fps.denominator===1?manifest.timeline.fps.numerator:manifest.timeline.fps.numerator+'/'+manifest.timeline.fps.denominator} fps · ${manifest.timeline.frame_count} ${t('fotogrammi')}`));
+    for(const warning of preview.group_warnings||[])body.append(el('p','field-help',warning.text_en));
+    for(const warning of preview.description_warnings||[])if(warning.code!=='group_part_moves'||!(preview.group_warnings||[]).some(w=>w.object_id===warning.object_id))body.append(el('p','field-help',warning.text_en));
+    if(preview.semantic_map_error)body.append(el('p','field-help',t('Ottimizzazione semantica non disponibile:')+' '+preview.semantic_map_error));
     if(preview.description)body.append(check(t('Importa solo descrizione della scena e dell’azione'),textOnly,value=>{textOnly=value;replacePrevious=false;replaceEdited=false;modeConfirmed=false;useDuration=false;resolutions={};renderPreview();}));
     else if(preview.description_error)body.append(el('p','field-help error',t('Descrizione autonoma non disponibile:')+' '+preview.description_error));
     if(isImported())body.append(el('p','action-feedback',t('Questo pacchetto è già stato importato. Per ripristinarlo o sovrascriverlo, seleziona la sostituzione qui sotto e verifica il riepilogo.')));
@@ -123,6 +126,8 @@ export function createStageDialog({snapshot,getSnapshot,request,newCommandId,el,
         check(t('Includi le istruzioni camera di Stage'),includeCamera,value=>{includeCamera=value;descriptionText=null;resolutions={};renderPreview();}));
       body.append(el('p','field-help',t('Completezza dichiarata da Stage:')+' '+t({complete:'Completa',approximate:'Approssimata',incomplete:'Incompleta'}[preview.description.completeness])));
       preview.description.limitations.forEach((item,index)=>{
+        if(!item.blocking&&(preview.description_warnings||[]).some(w=>w.text_en===item.text_en))return;
+        if(item.code==='group_part_moves'&&(preview.group_warnings||[]).some(w=>w.object_id===item.object_id))return;
         if(!includeCamera&&item.section==='camera')return;
         body.append(el('p',item.blocking?'field-help error':'field-help',item.text_en));
         if(item.blocking)body.append(field(t('Completa in inglese l’informazione mancante'),resolutions[index]||'',value=>resolutions[index]=value,{multiline:true,maximum:10000}));
@@ -184,6 +189,8 @@ export function createStageDialog({snapshot,getSnapshot,request,newCommandId,el,
         }else base.append(el('p','field-help',t('La descrizione Stage non contiene istruzioni camera da aggiungere alla richiesta.')));
         base.append(el('p','field-help',t('Completezza dichiarata da Stage:')+' '+t({complete:'Completa',approximate:'Approssimata',incomplete:'Incompleta'}[preview.description.completeness])));
         preview.description.limitations.forEach((item,index)=>{
+          if(!item.blocking&&(preview.description_warnings||[]).some(w=>w.text_en===item.text_en))return;
+          if(item.code==='group_part_moves'&&(preview.group_warnings||[]).some(w=>w.object_id===item.object_id))return;
           if(!baseIncludeCamera&&item.section==='camera')return;
           base.append(el('p',item.blocking?'field-help error':'field-help',item.text_en));
           if(item.blocking)base.append(field(t('Completa in inglese l’informazione mancante'),resolutions[index]||'',value=>resolutions[index]=value,{multiline:true,maximum:10000}));

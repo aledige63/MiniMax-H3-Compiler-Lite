@@ -85,6 +85,7 @@ export const english = {
   "La guida è cambiata. Riapri la finestra senza perdere le modifiche locali.": "The guide changed. Reopen this dialog while preserving local edits.",
   "Importa solo descrizione della scena e dell’azione": "Import scene and action description only",
   "Descrizione autonoma non disponibile:": "Autonomous description unavailable:",
+  "Ottimizzazione semantica non disponibile:": "Semantic optimization unavailable:",
   "Questa ripresa è già stata importata nell’altra modalità. I contenuti esistenti restano conservati.": "This shot was already imported in the other mode. Existing content is preserved.",
   "Confermo l’importazione in una modalità diversa, dopo il confronto": "Confirm importing in a different mode after comparison",
   "Sostituisci la descrizione precedentemente importata da questa ripresa": "Replace the description previously imported from this shot",

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0 — 15 December 2026
+
+- **Aligned with Stage 0.11.0:** named groups import as one final prop, with explicit environment bindings and plural exporter declarations. Anonymous geometry and copies do not automatically become named scene objects.
+- **Groups with moving parts:** validated limitations and persistent warnings. Affected additional-prop dimensions refer to the opening; part motion does not become a human action inferred from geometry.
+- **Stage lighting:** optional light metadata is validated and retained with explicit conventions. It does not automatically add lighting instructions to the prompt.
+- **Fact map:** source hashes, UTF-8 ranges and description parts are verified. With media and an unchanged camera-inclusive base imported together, whole guide lines may be omitted only when every fact is covered by retained description segments.
+- **Approximate descriptions:** only verified segments provide coverage. Uncertain entries and relationships, unmodeled content and unsupported facts remain protected. Stage warnings persist in receipts and reopened guide controls; partial reimport preserves each guide’s warnings.
+- Original sources, manual notes, edited-request priority and historical versions remain preserved. No new inference on import and no SQLite migration.
+
+[Release 1.7.0](docs/RELEASE-1.7.0-EN.md)
+
+
 ## 1.6.0 — 14 December 2026
 
 - **Import from Stage**: verified ZIPs and checksums, media preview, explicit Subject/environment mappings, protected draft application and reimport comparison. Guides start inactive; no automatic analysis or compilation.

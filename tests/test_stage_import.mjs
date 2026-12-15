@@ -11,6 +11,43 @@ class Node {
   setAttribute(){}
 }
 const walk=node=>[node,...node.children.flatMap(walk)];
+test('approximation warning remains visible once even with media only or excluded base camera',async()=>{
+  const f=fixture(),message='Changing screen position is approximate.';
+  const warning={code:'camera_subject_relation_approximate',section:'camera',figure_id:'a',blocking:false,text_en:message};
+  f.preview.description_warnings=[warning];
+  f.preview.description={completeness:'approximate',includes_camera:true,limitations:[warning],parts:[{kind:'text',section:'camera',text:'The camera moves.'}]};
+  await f.upload();const count=()=>walk(f.api.content).filter(n=>n.textContent===message).length;
+  assert.equal(count(),1);
+  const base=checkByText(f,'Prepara anche la richiesta di base');base.checked=false;base.events.change();
+  assert.equal(count(),1);assert.equal(f.submit.disabled,false);
+});
+test('invalid optional semantic map warns without preventing media review',async()=>{
+  const f=fixture();f.preview.semantic_map_error='Unsupported map version.';
+  const before=structuredClone(f.snapshot);await f.upload();
+  assert.ok(walk(f.api.content).some(n=>n.textContent==='Ottimizzazione semantica non disponibile: Unsupported map version.'));
+  assert.equal(f.submit.disabled,false);assert.equal(await f.api.submit(),false);
+  assert.deepEqual(f.snapshot,before);
+});
+test('group motion warning stays visible once in media-only, base and description previews',async()=>{
+  const f=fixture('Keep current request.'),message='A piece moves: dimensions refer to time 0 only.';
+  f.preview.group_warnings=[{code:'group_part_moves',blocking:false,object_id:'sofa',text_en:message}];
+  f.preview.description={completeness:'approximate',includes_camera:false,limitations:[{code:'group_part_moves',section:'composition',blocking:false,object_id:'sofa',text_en:message}],parts:[{kind:'text',section:'composition',text:'A person sits on the sofa.'}]};
+  const before=structuredClone(f.snapshot);await f.upload();
+  const count=()=>walk(f.api.content).filter(n=>n.textContent===message).length;
+  assert.equal(count(),1);assert.equal(f.submit.disabled,false);
+  const base=checkByText(f,'Prepara anche la richiesta di base');base.checked=false;base.events.change();
+  assert.equal(count(),1);
+  const text=checkByText(f,'Importa solo descrizione della scena e dell’azione');text.checked=true;text.events.change();
+  assert.equal(count(),1);assert.deepEqual(f.snapshot,before);
+});
+test('media-only plan review displays the nonblocking group warning without an acknowledgement field',async()=>{
+  const f=fixture(),message='Moving group: initial dimensions only.';
+  f.preview.group_warnings=[{code:'group_part_moves',blocking:false,object_id:'sofa',text_en:message}];
+  const original=f.request;f.request=async(path,options)=>{const value=await original(path,options);if(path.endsWith('/plan'))value.warnings=[message];return value;};
+  await f.upload();assert.equal(await f.api.submit(),false);
+  assert.equal(walk(f.api.content).filter(n=>n.textContent===message).length,2);
+  assert.equal(f.submit.disabled,false);assert.equal(await f.api.submit(),true);
+});
 function fixture(requestText,cursor){
   const snapshot={cutId:'cut',revision:4,input:{active_units:[{subject:1,name:'Alice'},{subject:12,name:'Bob'}],pictures:[],videos:[],declared_duration_s:null},savedInput:{pictures:[]}};
   if(requestText!==undefined)snapshot.input.request=requestText;

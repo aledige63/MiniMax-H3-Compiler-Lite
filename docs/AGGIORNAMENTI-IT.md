@@ -1,4 +1,4 @@
-# Aggiornamenti assistiti — 1.5.0
+# Aggiornamenti assistiti — 1.7.0
 
 ## Riavvia Compiler dalle Impostazioni
 
@@ -96,7 +96,7 @@ backup e dati della prova fallita vengono mantenuti, senza pulizia automatica.
 La 1.5.0 introduce l'aggiornatore per le release successive. Il collaudo usa una
 release futura simulata; non occorre pubblicarla per provarlo. La nuova release
 va pubblicata con UPDATE-MANIFEST.json e ZIP per entrambe le piattaforme.
-[Note di rilascio](RELEASE-1.6.0-IT.md). Pacchetti e guide sono disponibili nella release GitHub 1.6.0.
+[Note di rilascio](RELEASE-1.7.0-IT.md). Pacchetti e guide sono disponibili nella release GitHub 1.7.0.
 
 Prima di aggiornare, salvare o annullare eventuali modifiche a connessioni, modelli,
 chiave API e accesso: non vengono applicate automaticamente. Il programma

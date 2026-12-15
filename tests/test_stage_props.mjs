@@ -1,9 +1,48 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {stageProps,environmentPictures,propPictureIds,createPropsEditor,setEnvironmentLayout} from '../app/static/stage-props.js';
+import {stageProps,environmentPictures,propPictureIds,createPropsEditor,setEnvironmentLayout,stageGroupWarnings,stageWarnings} from '../app/static/stage-props.js';
 import {visibleReferenceTokens} from '../app/static/reference-menu.js';
 
 const declaration="The white box represents a sofa in the final scene (about 1.8 m long, 0.80 m wide and 0.44 m tall). Replace it with the intended sofa, consistent with the scene's visual style; do not reproduce the white box.";
+test('all nonblocking Stage warnings follow their own binding after partial reimport',()=>{
+  const warning={code:'camera_subject_relation_approximate',section:'camera',figure_id:'anna',blocking:false,text_en:'Screen position is approximate.'};
+  const old={producer:{name:'Stage'},references:{v:{reference_id:'v',description_warnings:[warning]},p:{reference_id:'p',description_warnings:[warning]}}};
+  const current={producer:{name:'Stage'},references:{v:structuredClone(old.references.v),p:{reference_id:'p'}}};
+  const input={stage_imports:[old,current]},before=structuredClone(input);
+  assert.deepEqual(stageWarnings({id:'p'},input),[]);
+  const warnings=stageWarnings({id:'v'},input);assert.deepEqual(warnings,[warning]);warnings[0].text_en='local edit';
+  assert.deepEqual(input,before);assert.deepEqual(stageWarnings({id:'missing'},input),[]);
+});
+test('group and description warning snapshots display one copy of each scoped warning',()=>{
+  const group={code:'group_part_moves',object_id:'sofa',blocking:false,text_en:'Opening dimensions only.'};
+  const warning={code:'camera_subject_relation_approximate',figure_id:'anna',blocking:false,text_en:'Approximate relation.'};
+  const input={stage_imports:[{producer:{name:'Stage'},references:{v:{reference_id:'v',group_warnings:[group],description_warnings:[group,warning,{...warning,figure_id:'marco'}]}}}]};
+  assert.deepEqual(stageWarnings({id:'v'},input),[group,warning,{...warning,figure_id:'marco'}]);
+});
+test('moving group warnings follow each reference snapshot across partial reimport without changing receipts',()=>{
+  const warning={code:'group_part_moves',blocking:false,object_id:'sofa',name:'sofa',text_en:'Initial dimensions only.'};
+  const old={producer:{name:'Stage'},references:{v:{reference_id:'v',group_warnings:[warning]},p:{reference_id:'p',group_warnings:[warning]}}};
+  const current={producer:{name:'Stage'},references:{v:{reference_id:'v'},p:structuredClone(old.references.p)}};
+  const input={stage_imports:[old,current]},before=structuredClone(input);
+  assert.deepEqual(stageGroupWarnings({id:'v'},input),[]);
+  const items=stageGroupWarnings({id:'p'},input);assert.deepEqual(items,[warning]);items[0].text_en='edited locally';
+  assert.deepEqual(input,before);assert.deepEqual(stageGroupWarnings({id:'unknown'},input),[]);
+});
+test('imported group shapes recover one prop and preserve saved metadata and manual mapping',()=>{
+  for(const shape of ['gray blocks','simple 3D blocks']){
+    const source=`The ${shape} represent a sofa in the final scene (about 2.0 m long, 0.80 m wide and 0.82 m tall). Replace them with the intended sofa, consistent with the scene's visual style; do not reproduce the ${shape}.`;
+    const ref={id:'g',guidance:{prompt_en:source+`\nThe sofa represented by the ${shape} corresponds to the sofa under the window in the separately supplied environment; do not add a duplicate.`}};
+    const input={stage_imports:[{references:{a:{reference_id:'g'}}}]},before=structuredClone(ref);
+    const props=stageProps(ref,input);
+    assert.equal(props.length,1);assert.equal(props[0].name,'sofa');assert.equal(props[0].relation,'existing');
+    assert.equal(props[0].locator_en,'the sofa under the window');assert.deepEqual(ref,before);
+    ref.guidance.scene_props=props;const copy=stageProps(ref,input);copy[0].relation='additional';assert.equal(props[0].relation,'existing');
+  }
+});
+test('unknown group prose is never guessed as a saved prop',()=>{
+  const ref={id:'g',guidance:{prompt_en:declaration.replace('represents','might represent')}};
+  assert.deepEqual(stageProps(ref,{stage_imports:[{references:{a:{reference_id:'g'}}}]}),[]);
+});
 test('legacy prop metadata is recovered only for imported references without changing the guide',()=>{
   const ref={id:'g',guidance:{prompt_en:declaration+'\nThe sofa represented by the white box is additional to the environment supplied by separate references.'}};
   const before=structuredClone(ref);assert.deepEqual(stageProps(ref,{stage_imports:[]}),[]);

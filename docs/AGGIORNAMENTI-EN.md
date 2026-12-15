@@ -1,4 +1,4 @@
-# Assisted updates — 1.5.0
+# Assisted updates — 1.7.0
 
 ## Restart Compiler from Settings
 
@@ -92,8 +92,8 @@ from a failed trial are retained without automatic cleanup.
 
 1.5.0 introduces updating for future releases. Tests use a simulated future
 release without publishing it. Publish future releases with UPDATE-MANIFEST.json
-and packages for both platforms. [Release notes](RELEASE-1.6.0-EN.md).
-Packages and guides are available in GitHub release 1.6.0.
+and packages for both platforms. [Release notes](RELEASE-1.7.0-EN.md).
+Packages and guides are available in GitHub release 1.7.0.
 
 Save or discard pending connection, model, API key and access edits before updating.
 They are never applied automatically; updating is blocked while these fields

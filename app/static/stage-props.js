@@ -10,6 +10,26 @@ export function setEnvironmentLayout(props,pictureId,layout){
 }
 export const propPictureIds = input => new Set([...(input.pictures||[]),...(input.videos||[])].filter(r=>!r.excluded&&r.guidance?.enabled).flatMap(r=>(r.guidance.scene_props||[]).map(p=>p.source_picture_id).filter(Boolean)));
 
+export function stageGroupWarnings(ref,input){
+  for(const receipt of [...(input.stage_imports||[])].reverse()){
+    if(receipt.producer?.name!=='Stage')continue;
+    const binding=Object.values(receipt.references||{}).find(b=>b.reference_id===ref.id);
+    if(binding)return structuredClone((binding.group_warnings||[]).filter(w=>w.code==='group_part_moves'&&w.blocking===false));
+  }
+  return [];
+}
+
+export function stageWarnings(ref,input){
+  for(const receipt of [...(input.stage_imports||[])].reverse()){
+    if(receipt.producer?.name!=='Stage')continue;
+    const binding=Object.values(receipt.references||{}).find(b=>b.reference_id===ref.id);
+    if(!binding)continue;
+    const warnings=[...(binding.group_warnings||[]),...(binding.description_warnings||[])].filter(w=>w.blocking===false);
+    return structuredClone(warnings.filter((w,index)=>!warnings.slice(0,index).some(prior=>prior.code===w.code&&prior.figure_id===w.figure_id&&prior.object_id===w.object_id)));
+  }
+  return [];
+}
+
 // Old receipts did not carry prop names. Recover only the exact Stage declaration,
 // without writing defaults into the draft until the user applies the editor.
 export function stageProps(ref,input){
@@ -17,7 +37,8 @@ export function stageProps(ref,input){
   if(!(input.stage_imports||[]).some(r=>Object.values(r.references||{}).some(b=>b.reference_id===ref.id)))return [];
   const result=[];
   for(const line of (ref.guidance?.prompt_en||'').split('\n')){
-    const m=line.match(/^The (.+?) represents (?:a|an) (.+?) in the final scene(?: \(about [^\n]+?\))?\. Replace it with the intended \2, consistent with the scene's visual style; do not reproduce the \1\.$/);
+    const m=line.match(/^The (.+?) represents (?:a|an) (.+?) in the final scene(?: \(about [^\n]+?\))?\. Replace it with the intended \2, consistent with the scene's visual style; do not reproduce the \1\.$/)
+      ||line.match(/^The ((?:gray|simple 3D) blocks) represent (?:a|an) (.+?) in the final scene(?: \(about [^\n]+?\))?\. Replace them with the intended \2, consistent with the scene's visual style; do not reproduce the \1\.$/);
     if(!m)continue;
     const name=m[2],shape='the '+m[1],prefix=`The ${name} represented by ${shape} `;
     const existing=(ref.guidance.prompt_en||'').split('\n').find(v=>v.startsWith(prefix+'corresponds to ')&&v.endsWith(' in the separately supplied environment; do not add a duplicate.'));

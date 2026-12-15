@@ -17,12 +17,12 @@
       "sha256": "4575531b016bcee64dcfe808ff5888efa3597bfb837255779c8898beb56a2b29"
     },
     "CHANGELOG-IT.md": {
-      "bytes": 4780,
-      "sha256": "154b14ffda5129a34b4aa75878cb737c2653c22f82b82187ca98b2849d0e85dd"
+      "bytes": 6278,
+      "sha256": "ab0061d4bb754d1321cc0f696138283223c113a4fbe3bb11d6f5f6007040785c"
     },
     "CHANGELOG.md": {
-      "bytes": 4528,
-      "sha256": "33db5e6d41ccdffe895cd94cfb0a8c0b2ff7f1f819c9082d861f984f12a191d6"
+      "bytes": 5878,
+      "sha256": "0497806fb6e4e0804748bc9d69718cac2f0069b06ea5fbe331a7451cbc751eec"
     },
     "LICENSE": {
       "bytes": 1064,
@@ -33,12 +33,12 @@
       "sha256": "0a22c8e3785984f7c640c443935e5e4b88767be2dd649a2ef2f4bad40c1b864b"
     },
     "README-IT.md": {
-      "bytes": 10436,
-      "sha256": "2945e7df02069462e76768c9ac7d8d70480f18bc9e263792c570308ff4668f77"
+      "bytes": 10375,
+      "sha256": "858911c726e17a006d8fec07080b7a6212baedf97b784db1a99f9f0be855cc23"
     },
     "README.md": {
-      "bytes": 9757,
-      "sha256": "f4bfc87d3bf44773495b3cfa43aef4d17789d804af1ae953353fb5270d9457d1"
+      "bytes": 9692,
+      "sha256": "a47306be676c0c4161ff99e1d6c7b0c830f0744251104f0974f8868be2b82fea"
     },
     "THIRD-PARTY-NOTICES.md": {
       "bytes": 1251,
@@ -46,7 +46,7 @@
     },
     "VERSION": {
       "bytes": 6,
-      "sha256": "cb1d9a30bc4ab8a397f39b7d786bb82aca0b816077eefc35d7c822017d75f6a5"
+      "sha256": "bb7320d831e7a151aa901c35e7326c752fa2ef5024f30768c42319b8bed171ed"
     },
     "app/__init__.py": {
       "bytes": 46,
@@ -185,24 +185,28 @@
       "sha256": "f4eddf7e8d05deb19721c2028edb9b6715e845528d20e3b0e15cfc2134ca8d91"
     },
     "app/stage_description.py": {
-      "bytes": 7726,
-      "sha256": "de9d45ab8dbedb22f25a5e5dce2530eb2fc22e327ca0fb357f6673ffafea3854"
+      "bytes": 9484,
+      "sha256": "01392ad2154e7e666b0be7a458066cf60cf80d2507ca37679c3046ba4657a46c"
     },
     "app/stage_guides.py": {
-      "bytes": 30587,
-      "sha256": "9d2bb18ec4a490d31362375a3753f7b2e29a688de9f0624040ad35f4a8112825"
+      "bytes": 32866,
+      "sha256": "75c2ac2ec2caba3f62ca8084cd0ed8731daa319aefb9e0a508aeecdaf5133244"
     },
     "app/stage_import.py": {
-      "bytes": 55625,
-      "sha256": "1abed1b0e3fbc93217ffc2623db315f62c6f897e4f4421978712f52fb10ae1b2"
+      "bytes": 58987,
+      "sha256": "9738a32151dd91d7e79365ddbf184a432613f387b144b3f5cc4a44cc44dda014"
     },
     "app/stage_package.py": {
-      "bytes": 18880,
-      "sha256": "4df8eb469a31ed91b2c8faa8fc3a885f2a2b1a9e5a741a524496caf77c25ae63"
+      "bytes": 27241,
+      "sha256": "7da55a788cfc169461f453b5fb1e3e040b95545c81693b9b937aa7005aab60b9"
+    },
+    "app/stage_semantic.py": {
+      "bytes": 17041,
+      "sha256": "1ee705763c80fa3a388577da0ba480f88374d162703a5ec4f68d941ac6a86fc8"
     },
     "app/static/app.js": {
-      "bytes": 205716,
-      "sha256": "372fab4a2eace399b4de609be7d6e37b7d4b3b4770c1b2d1d64cad2c23018eff"
+      "bytes": 205830,
+      "sha256": "1012a9816d1f534a263963bb42b1d1d2db261ae9f2f44d3dff1b6a2445a01cf3"
     },
     "app/static/appearance.css": {
       "bytes": 7152,
@@ -241,8 +245,8 @@
       "sha256": "880e3ab27fdb66165a0aee7e9df8edb81cc83f1430485e227592c735acb0e2a8"
     },
     "app/static/en.js": {
-      "bytes": 222752,
-      "sha256": "579dbc9b4050644f463757185397e60c991dd421c9b3a188cb2b843e497e1ce6"
+      "bytes": 222837,
+      "sha256": "7eda7100299de0c9dbfeb410871e64573fe2df5e4d3a64a0c09951e2c28e892d"
     },
     "app/static/i18n.js": {
       "bytes": 3572,
@@ -257,8 +261,8 @@
       "sha256": "969075ba665d02945982fa40da1cf76c07fe2c34143f7876a7e3d97124ac6401"
     },
     "app/static/index.html": {
-      "bytes": 31507,
-      "sha256": "27cd56c869033bd4c2644562d574c47aec5dfd64cf4ec87338e21386a7212002"
+      "bytes": 31516,
+      "sha256": "38f126b9c1d1b08ad2356290d18a0685d88345f0354adacd7948fb5e86d40ac2"
     },
     "app/static/library-slots.js": {
       "bytes": 2308,
@@ -321,12 +325,12 @@
       "sha256": "f00f8b2b139bcdd45c21f91ca45f2aabb2fcce3fdeec522d7a1ff4f39418c25f"
     },
     "app/static/stage-import.js": {
-      "bytes": 28552,
-      "sha256": "9229417fa003b2f676b8be50f794ea01e5f09842c63a32f2134a5afe7506c615"
+      "bytes": 29468,
+      "sha256": "56b0b5e666aaa002005da1539c8831b5b8ab1844db288f8448b46f4c1ef93aa3"
     },
     "app/static/stage-props.js": {
-      "bytes": 4375,
-      "sha256": "99a50c0ba1d6803b2c41dc3c69c021582ecb13031b70777047210668601830fd"
+      "bytes": 5597,
+      "sha256": "fb1dceab5b4d200000b694bb03e1f4e8d9a7b2eb1d889a22b44a9122a71ac0c6"
     },
     "app/static/studio-layout.js": {
       "bytes": 6924,
@@ -406,11 +410,11 @@
     },
     "docs/AGGIORNAMENTI-EN.md": {
       "bytes": 5579,
-      "sha256": "5c6c062afeb2e83625d41e46a784e5d2c9a69084fbad206c8b54a11e8f33e0bc"
+      "sha256": "65c095c0a18cbbb1245d5d0f2df81462b0320aae151694682b77b29ffa82b52f"
     },
     "docs/AGGIORNAMENTI-IT.md": {
       "bytes": 6406,
-      "sha256": "bdaa69869bfe3410bb5337e5ab3e24cd02fa460d2414eefe0f29bbd629178868"
+      "sha256": "c6cdc72995a626822aaaf52ea51718fabffea6da3a504dd467e45bffc1d7162a"
     },
     "docs/ARRICCHISCI-RICHIESTA-EN.md": {
       "bytes": 2931,
@@ -468,6 +472,14 @@
       "bytes": 8089,
       "sha256": "b14d111829d20b1a3daf7ef264399eebec9e9f56ee095e15edaee7f3f9738a77"
     },
+    "docs/GUIDA-1.7.0-EN.md": {
+      "bytes": 7753,
+      "sha256": "efd66cdc6b1b0884f6028dbca4f38b9e82ececbcf8cadfc3aa112b05ba9e70df"
+    },
+    "docs/GUIDA-1.7.0-IT.md": {
+      "bytes": 8494,
+      "sha256": "709e4f257a96cae458671ace6814dcc61cfebef8e8feefaf2da75bfd01584df8"
+    },
     "docs/GUIDE-MAPPING-EN.md": {
       "bytes": 12698,
       "sha256": "3137705bc1001795155af668b44510e1d5e42516de15791636a4cf6abef497d2"
@@ -477,12 +489,12 @@
       "sha256": "355e215843a586ddab034bc86d4abb1c55a84bfaa5d445d6bf4361e338abfa05"
     },
     "docs/IMPORTAZIONE-STAGE-EN.md": {
-      "bytes": 18556,
-      "sha256": "ca4374d5ca2888f883879936ce7faa101a9be63e12b5e1e4e93c8c12a8e1806d"
+      "bytes": 24508,
+      "sha256": "a55f92b3b48df966cb7e22b993f4e8eec0c4a215370d63e2b99f4a7fc8ec2a52"
     },
     "docs/IMPORTAZIONE-STAGE-IT.md": {
-      "bytes": 21215,
-      "sha256": "9f731cab0538988dfe2bc22e622c4668dc9e954470f4d280600f97eb99fa5c1e"
+      "bytes": 27949,
+      "sha256": "f1041a1d601ea49a6dc9e58132c01aba6733be9642d650d7364c64ed71c1fb22"
     },
     "docs/LIBRERIA-CESTINO-EN.md": {
       "bytes": 2212,
@@ -580,6 +592,14 @@
       "bytes": 3569,
       "sha256": "c6a591598a5e01741a087f459c2c0a781a1251502e4085473496151a857e39e5"
     },
+    "docs/RELEASE-1.7.0-EN.md": {
+      "bytes": 3975,
+      "sha256": "18a78c8bcd96adea4e1f4321e14b1896ab48a9d21dccc1509031ed21e48180f7"
+    },
+    "docs/RELEASE-1.7.0-IT.md": {
+      "bytes": 4336,
+      "sha256": "10b1472dedf35b8cf11c7e3cec3bb284622052236c5e81d1646b071b51e05293"
+    },
     "docs/ROADMAP.md": {
       "bytes": 575,
       "sha256": "1967954db961a6f07e74f2857c011bbbd1a279e428f18ae35bd3dff1da7734c7"
@@ -653,12 +673,12 @@
       "sha256": "2113122cf33661f78e9b1a229168bbc229e4df48529c0527b4501ebf60255927"
     },
     "packaging/files.json": {
-      "bytes": 8165,
-      "sha256": "1baed7a2e0e724093105e2e3cbd081a9eb1bb5e534075c92e3a8e7a7bebf199e"
+      "bytes": 8232,
+      "sha256": "60f10ff43cb7ea61d4f47d45e9ae66c57ed795fef942b2df6f5b5e36dff4f149"
     },
     "packaging/runtime-reference.json": {
-      "bytes": 9499,
-      "sha256": "46de34f752ca6b1349ca7ee392d651375dc7fda38431f902a40011d9db1b3524"
+      "bytes": 9594,
+      "sha256": "6e40c3bba97fd3c9609d78969ac6a6998add50afbc4e14517c27ed907a4a8d6a"
     },
     "packaging/stable-1.0.0/DEPENDENCIES-EN.txt": {
       "bytes": 1346,
@@ -835,6 +855,46 @@
     "packaging/stable-1.6.0/WINDOWS-CHECK-IT.txt": {
       "bytes": 5516,
       "sha256": "4673b93fe290242486048865d59feef25f4eeca2b6b60e1445d7a1f1d2512970"
+    },
+    "packaging/stable-1.7.0/DEPENDENCIES-EN.txt": {
+      "bytes": 1358,
+      "sha256": "b211a06cee82d39cbff9162ff36be8852ea5141a5bb832885a45625f731d506c"
+    },
+    "packaging/stable-1.7.0/LEGGIMI.txt": {
+      "bytes": 2378,
+      "sha256": "93e2fc4b78594672ed96b47324cde18b1f2650046735ee4c07220a7ba2060ecf"
+    },
+    "packaging/stable-1.7.0/MAC-CHECK-EN.txt": {
+      "bytes": 1576,
+      "sha256": "1e83a6b53b4612a8e8e0156473452760bb1017109e31deed6e373c22500cc6ab"
+    },
+    "packaging/stable-1.7.0/MAC-CHECK-IT.txt": {
+      "bytes": 1802,
+      "sha256": "00e64250d02d119ff5c1a2ca94b0256003f6e576ccf14b818f819a7f6afeb8a0"
+    },
+    "packaging/stable-1.7.0/NOTE-DIPENDENZE.txt": {
+      "bytes": 1302,
+      "sha256": "34de03a96093220985683aaeaa30fb733371cec4d704c79fd8943c3df6229606"
+    },
+    "packaging/stable-1.7.0/README-EN.txt": {
+      "bytes": 2179,
+      "sha256": "e87ac7b57307f9b7945bbd43515c669945626d83ed153510950548ba6de0e11a"
+    },
+    "packaging/stable-1.7.0/UPDATE-EN.txt": {
+      "bytes": 642,
+      "sha256": "2a1883b8e091c8278920ab9781875056f26a874f3a0bd6278d4a96a6254cc527"
+    },
+    "packaging/stable-1.7.0/UPDATE-IT.txt": {
+      "bytes": 704,
+      "sha256": "abbee8606f4d841983d2c6810eb00aee354ba1b65ce4580ae9b89a22f8d422fc"
+    },
+    "packaging/stable-1.7.0/WINDOWS-CHECK-EN.txt": {
+      "bytes": 5090,
+      "sha256": "8a849246043db171fee6a1caa047e5084f0799d3ca177e353b53378a7a45fbf5"
+    },
+    "packaging/stable-1.7.0/WINDOWS-CHECK-IT.txt": {
+      "bytes": 5516,
+      "sha256": "5a851c814ed6c23a5d7fcfa1ecf5034c5e468deb574da6e80a5b288679015895"
     },
     "requirements-asr.txt": {
       "bytes": 124,
@@ -1013,8 +1073,8 @@
       "sha256": "d0b86a4bbdfb01a8570535958934d2c1d277fc6008e68adf4fe32878c531b7ee"
     },
     "tests/test_guide_prompt_length.mjs": {
-      "bytes": 3567,
-      "sha256": "e06186f7c8a020c2a6d76078bd4d61fe4f6845986ffd1eddd9ea46feb6a9d256"
+      "bytes": 4993,
+      "sha256": "7d42eb02c5c0fe61f724969e30eebe4903a4ad2ca9d94219ccbe2f45ef3d5361"
     },
     "tests/test_guide_summary_tokens.py": {
       "bytes": 5894,
@@ -1184,25 +1244,37 @@
       "bytes": 8353,
       "sha256": "b817b8986dd000a4019024893f5d69e7f98aebabf5c85006666c2e3a2885c873"
     },
+    "tests/test_stage_groups.py": {
+      "bytes": 11522,
+      "sha256": "1c99f9d7c1c9ab5e636c0f03fe7be108985aae6845d6f5f4cd8ee127a19d7d34"
+    },
     "tests/test_stage_guide_prefix.py": {
       "bytes": 5430,
       "sha256": "ccba02992907472215535612dbec649f5c26491788dccb713c6cc6ed6391306e"
     },
     "tests/test_stage_import.mjs": {
-      "bytes": 22061,
-      "sha256": "9a2b27e2e188a2e8ff7234d8d215fbb56c48ba398175af2c45fb0df5e3868a82"
+      "bytes": 25129,
+      "sha256": "82e065408202c8ac2397238aa84f0b06beb7e9c622a2ed02b2b26f6eae20965e"
     },
     "tests/test_stage_import.py": {
       "bytes": 32076,
       "sha256": "3fe4c494b34d92680b5295317ee5a36dc1ebd9fafeeb2968a8a103d0e0b572b5"
     },
+    "tests/test_stage_light.py": {
+      "bytes": 8591,
+      "sha256": "a9556c1736e6fe684d4263d9bf4021172a95ab9d16b2c4af9327680d93876d37"
+    },
     "tests/test_stage_motion_natural.py": {
       "bytes": 21438,
       "sha256": "41553f922eb5a9519328d59b7bbc8b2039dac26ab1af51987c7e7e7474774fb3"
     },
+    "tests/test_stage_moving_groups.py": {
+      "bytes": 8732,
+      "sha256": "67eb486dea34509d8b715655c9251af079ccde54cca57c253672c186896abcfa"
+    },
     "tests/test_stage_props.mjs": {
-      "bytes": 4543,
-      "sha256": "2ea6bd2bc896681b75083839498780c5526bd76a8cf0c8a4bdc19a399f1bd64a"
+      "bytes": 8230,
+      "sha256": "073880ec64b743902cf3a32c4de1e6d2a33c1ecfddff10343398e75ef9d1db30"
     },
     "tests/test_stage_request_priority.py": {
       "bytes": 6941,
@@ -1211,6 +1283,10 @@
     "tests/test_stage_request_timeline.py": {
       "bytes": 11941,
       "sha256": "7fb5fcb3ef1017c69a0f427fdfdf70cd22c27917d6b9edbaf2c0b78f104fc507"
+    },
+    "tests/test_stage_semantic.py": {
+      "bytes": 25974,
+      "sha256": "c84c0277865e993b77d8e6a205e609647e82e85a522c205b8244fe537fa8c80a"
     },
     "tests/test_studio_layout.mjs": {
       "bytes": 7081,
@@ -1266,8 +1342,8 @@
     }
   },
   "manifest_excludes_itself": true,
-  "public_base_commit": "34a2259d7b53a8930b6e5eb1bae934594230eb59",
+  "public_base_commit": "05bcfff047b246d83f47c1f2fe185a7413f8ad94",
   "release_status": "stable",
-  "source_ref": "v1.6.0",
-  "version": "1.6.0"
+  "source_ref": "v1.7.0",
+  "version": "1.7.0"
 }

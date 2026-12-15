@@ -202,3 +202,104 @@ in the cut without including it in the prompt or requiring those confirmations.
 An excluded Video cannot remain the continuation source or be referenced as an
 active input. Previously explicitly activated Videos keep their use choice;
 inactive ones require a decision. Historical versions and bindings are not rewritten.
+# Stage object groups — local update after 1.6.0
+
+A named group exported with version 1 of `stage.object_structure` is imported
+as one prop, using the overall dimensions declared by Stage. Its parts remain
+receipt metadata: they do not create Subjects, image slots or separate props.
+Member IDs, dimensions and transforms survive description-only import and
+explicit reimport. Import validates unit count, distinct identities, positive
+dimensions and transform conventions; invalid structures reject the package
+before changing the draft.
+
+The known phrases “The gray blocks represent a sofa” and “The simple 3D blocks
+represent a sofa” support compact rendering: several blocks represent one
+piece of furniture. “Already in the background” continues to select the
+existing object in the Environment Picture, without duplicating it or imposing
+proxy dimensions. Edited or unverified guide sources retain verbatim handling.
+Legacy packages remain supported without new required fields.
+
+Unnamed copies and anonymous groups shown only in the Video do not become
+Compiler props. Repeated-object counting is not implemented. Group structure
+describes the declared scene time; it does not certify animation or contacts.
+Semantic maps remain a separate integration.
+
+## Stage lighting as optional metadata
+
+Version 1 of `stage.light` is validated and preserved in new import receipts,
+including description-only import and explicit reimport. A missing field does
+not create default lighting or modify previous receipts. Angles, direction
+toward the source, axis conventions and provenance must agree; the three
+shadow points must use normalized UV coordinates. An invalid declaration
+rejects the package before changing the draft; numbers are not silently fixed.
+
+Lighting metadata is not inserted into model context or generated prompts.
+It does not override the Environment Picture, the request or direction choices.
+`photo_shadow` records Stage's declared provenance, not an independent image
+verification. The Compiler does not recover lighting from the photo or shadow
+points, and importing them never calls a model.
+
+## Groups with moving parts
+
+When Stage declares `parts_move_during_shot`, group dimensions and transforms
+describe the opening only. A nonblocking warning appears in preview and review,
+including media-only import without a prepared request. It is preserved in the
+receipt; imported media also show it in their guide controls after reopening.
+Description-only import preserves the warning in its receipt without adding
+it as an action in the request.
+
+The `group_part_moves` limitation must match the declared group and composition
+section. If the optional description is missing or invalid, the structured
+group flag still supplies a caution in the media path. No extra acknowledgement
+checkbox is required for a nonblocking limitation. The group remains one prop;
+no character actions or textual part animation are inferred.
+
+Additional-prop dimensions in a recognized and verified guide are explicitly
+scoped to time zero. Existing furniture in an Environment Picture keeps its
+previous dimension handling. Manual notes, edited guides and historical
+versions are not rewritten. Partial reimport preserves warnings belonging to
+guides that were not replaced.
+
+## Optional semantic map
+
+A package may declare `stage.semantic_map` version 1. The Compiler checks both
+source hashes, fact identities and times, and contiguous selectors spanning
+whole UTF-8 lines and description parts. The map only avoids repetition in new
+compilations; it is never sent to the model.
+
+Import **media and the base request together**, including camera instructions,
+with a `complete` or `approximate` description without blocking limitations.
+Keep the base unchanged, then review and activate
+the relevant Video guide. Only whole guide lines whose facts are all covered
+by retained description sentences may be omitted from the working copy.
+Sentences changed by the existing pose or dimension transformations cannot
+provide coverage. Unknown topics, properties or spatial references, and
+`unmodeled` / `unmodeled_content`, remain protected.
+
+Edited or augmented requests, camera exclusion, changed mappings or media,
+insufficient provenance and media-only imports do not enable this optimization.
+Current-request priority and the previous conservative behavior still apply.
+Appended manual guide notes are preserved; editing the original source disables
+its use. Missing maps are allowed. Invalid or unsupported optional maps produce
+a warning and do not prevent importing valid media. Invalid asset checksums
+still reject the package.
+
+Existing imports, receipts and saved versions remain unchanged. To test the new
+optimization on an existing cut, explicitly reimport the mapped package with a
+base including camera, review replacement choices and compile a new version.
+Source coverage does not certify translation fidelity or H3 timing and geometry.
+
+Descriptions marked `approximate` keep their classification and all original
+Stage warnings. Segments about camera-dependent entries or uncertain spatial
+relationships cannot provide coverage; independent explicit facts can.
+Unknown limitations protect matching sentences by section and figure/object;
+when identity cannot be distinguished, the check remains conservative. A
+single protected fact retains the whole guide line. Descriptions marked
+`incomplete` stay excluded even after missing information has been supplied.
+
+Nonblocking warnings are saved in new receipts and individual guide bindings,
+shown in media-only import and again when reopening guide controls. Partial
+reimport preserves warnings for guides that were not replaced. Warnings do
+not become actions or text to translate into the prompt. Older `approximate`
+imports without a recorded map require explicit media-and-base reimport with
+camera; compilation does not reconstruct missing provenance automatically.

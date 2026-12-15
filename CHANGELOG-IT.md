@@ -1,5 +1,17 @@
 # Registro delle modifiche
 
+## 1.7.0 — 15 dicembre 2026
+
+- **Allineamento a Stage 0.11.0:** importazione dei gruppi nominati come un solo oggetto finale, associazioni esplicite ai props dell’ambiente e gestione delle dichiarazioni plurali. Geometrie anonime e copie non diventano automaticamente nuovi oggetti nominati.
+- **Gruppi con membri in movimento:** validazione delle limitazioni e avvisi persistenti. Le misure dei props aggiuntivi interessati si riferiscono all’apertura; il movimento delle parti non diventa un’azione umana dedotta dalla geometria.
+- **Luce Stage:** validazione e conservazione dei metadati opzionali di luce con convenzioni esplicite. Questi metadati non aggiungono automaticamente istruzioni di illuminazione al prompt.
+- **Mappa dei fatti:** fonti, hash, intervalli UTF-8 e parti della descrizione verificati. Con media e base con camera importati insieme e invariati, il Compiler può omettere righe guida interamente coperte dai fatti della descrizione conservata.
+- **Descrizioni approximate:** usati soltanto i segmenti verificati; ingressi e relazioni incerti, contenuti non modellati e fatti non supportati restano protetti. Avvisi Stage conservati nelle ricevute e mostrati anche riaprendo la guida; reimportazioni parziali mantengono gli avvisi di ciascuna guida.
+- Fonti originali, note manuali, priorità della richiesta editata e versioni storiche conservate. Nessuna nuova inferenza all’importazione, nessuna migrazione SQLite.
+
+[Release 1.7.0](docs/RELEASE-1.7.0-IT.md)
+
+
 ## 1.6.0 — 14 dicembre 2026
 
 - **Importa da Stage**: ZIP e checksum verificati, anteprima dei media, associazioni esplicite a Subject e ambiente, applicazione protetta alla bozza e reimportazione con confronto. Guide inizialmente inattive; nessuna analisi o compilazione automatica.

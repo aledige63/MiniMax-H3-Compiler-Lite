@@ -1,4 +1,4 @@
-import {stageProps} from '../app/static/stage-props.js';
+import {stageProps,stageWarnings} from '../app/static/stage-props.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -16,14 +16,28 @@ class Node {
   addEventListener(key,callback){this.events[key]=callback;}
   querySelector(tag){return this.children.find(n=>n.tag===tag)||this.children.map(n=>n.querySelector(tag)).find(Boolean);}
 }
-function render(prompt,kind='video'){
-  const ref={slot:1,role:kind==='video'?'camera':'style',guidance:{enabled:true,mappings:[],prompt_en:prompt}};
+function render(prompt,kind='video',draft={stage_imports:[]}){
+  const ref={id:'guide',slot:1,role:kind==='video'?'camera':'style',guidance:{enabled:true,mappings:[],prompt_en:prompt}};
   const calls={invalidated:0,dirty:0};
-  const context={ref,kind,t,tr,Array,directionOptions,stageProps,draft:{stage_imports:[]},el:(...args)=>new Node(...args),document:{createElement:tag=>new Node(tag)},
+  const context={ref,kind,t,tr,Array,directionOptions,stageProps,stageWarnings,draft,el:(...args)=>new Node(...args),document:{createElement:tag=>new Node(tag)},
     checkbox:()=>new Node('label'),invalidate:()=>calls.invalidated++,markDraft:()=>calls.dirty++,renderTokens(){}};
   const body=vm.runInNewContext(field+controls+';guideControls(ref,kind,invalidate)',context);
-  return {ref,calls,input:body.querySelector('textarea'),counter:body.children.find(n=>n.className.includes('guide-prompt-counter'))};
+  return {ref,calls,body,input:body.querySelector('textarea'),counter:body.children.find(n=>n.className.includes('guide-prompt-counter'))};
 }
+test('real guide controls preserve approximation warnings after reopening without editing prose',()=>{
+  const warning={code:'camera_subject_relation_approximate',section:'camera',blocking:false,figure_id:'anna',text_en:'Changing screen position is approximate.'};
+  const draft={stage_imports:[{producer:{name:'Stage'},references:{v:{reference_id:'guide',description_warnings:[warning]}}}]};
+  const before=structuredClone(draft),view=render('Keep this guide exactly.','video',draft);
+  assert.equal(view.body.children.filter(n=>n.textContent===warning.text_en).length,1);
+  assert.equal(view.ref.guidance.prompt_en,'Keep this guide exactly.');assert.equal(view.calls.dirty,0);assert.deepEqual(draft,before);
+});
+test('real guide controls show a saved motion warning after reopening without editing the guide',()=>{
+  const message='A piece of sofa moves: dimensions refer to time 0 only.';
+  const draft={stage_imports:[{producer:{name:'Stage'},references:{v:{reference_id:'guide',group_warnings:[{code:'group_part_moves',blocking:false,text_en:message}]}}}]};
+  const before=structuredClone(draft),view=render('Keep this guide exactly.','video',draft);
+  assert.equal(view.body.children.filter(n=>n.textContent===message).length,1);
+  assert.equal(view.ref.guidance.prompt_en,'Keep this guide exactly.');assert.equal(view.calls.dirty,0);assert.deepEqual(draft,before);
+});
 test('a saved oversized Video or Picture guide stays intact and its warning clears while editing',()=>{
   for(const kind of ['video','picture']){
     const text='x'.repeat(10012),view=render(text,kind);

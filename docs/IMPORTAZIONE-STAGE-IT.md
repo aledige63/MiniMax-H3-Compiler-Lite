@@ -210,3 +210,111 @@ conferme. Un Video escluso non può restare sorgente della continuazione o esser
 richiamato nel testo come riferimento attivo. I Video già esplicitamente attivati
 nelle versioni precedenti mantengono la scelta d’uso; quelli inattivi richiedono
 una decisione. Nessuna versione storica o associazione viene riscritta.
+# Gruppi di oggetti Stage — aggiornamento locale successivo alla 1.6.0
+
+Un gruppo nominato esportato con `stage.object_structure` versione 1 viene
+importato come un solo prop, con l’ingombro complessivo dichiarato da Stage.
+I pezzi del gruppo restano metadati della ricevuta: non diventano Subject,
+nuove immagini o props autonomi. ID, misure e trasformazioni dei membri sono
+conservati anche nella modalità sola descrizione e nella reimportazione.
+L’importazione verifica quantità unitaria, identità non duplicate, dimensioni
+positive e convenzioni delle trasformazioni; una struttura non valida blocca
+il pacchetto prima di modificare la bozza.
+
+Le formule note «The gray blocks represent a sofa» e «The simple 3D blocks
+represent a sofa» sono compatibili con la resa compatta: più blocchi indicano
+un solo mobile. La scelta «Già presente nello sfondo» continua a riferirsi al
+mobile della Picture Ambiente, senza aggiungerne un duplicato o imporre le
+misure del proxy. Guide modificate o senza provenienza conservano il percorso
+verbatim. I vecchi pacchetti restano supportati senza nuovi campi obbligatori.
+
+Le copie senza nome e i gruppi anonimi presenti solo nel Video non vengono
+inventariati dal Compiler. Non è previsto il conteggio degli oggetti ripetuti.
+La struttura del gruppo descrive l’istante dichiarato da Stage, non certifica
+animazione o contatti. La mappa semantica è un’integrazione separata.
+
+## Luce Stage come metadato opzionale
+
+L’estensione `stage.light` versione 1 viene verificata e conservata nella
+ricevuta dei nuovi import, anche nella modalità sola descrizione e nella
+reimportazione. L’assenza del campo non crea una luce predefinita e non modifica
+le ricevute precedenti. Angoli, vettore verso la sorgente, convenzioni degli
+assi e provenienza devono essere coerenti; le coordinate dei tre punti
+dell’ombra devono essere UV normalizzate. Una dichiarazione non valida blocca
+il pacchetto prima di modificare la bozza, senza correggere numeri in silenzio.
+
+I metadati luce non vengono inseriti nel contesto del modello o nel prompt:
+non cambiano l’illuminazione della Picture Ambiente, la richiesta o + Regia.
+La provenienza `photo_shadow` descrive quanto dichiarato da Stage, non una
+verifica indipendente dell’immagine. Il Compiler non ricalcola la luce dalla
+foto né dai punti dell’ombra. Nessuna inferenza viene eseguita per importarli.
+
+## Gruppi con membri in movimento
+
+Se Stage dichiara `parts_move_during_shot`, le misure e le trasformazioni del
+gruppo descrivono soltanto l’apertura. L’avviso non bloccante compare subito
+nell’anteprima e nel riepilogo anche importando solo media, senza preparare la
+richiesta. Viene conservato nella ricevuta; per i media resta visibile nei
+controlli della guida dopo la riapertura. La sola descrizione conserva l’avviso
+nella propria ricevuta senza aggiungerlo come un’azione nella richiesta.
+
+La limitazione `group_part_moves` deve corrispondere al gruppo dichiarato e
+alla sua sezione di composizione. Se la descrizione opzionale è assente o non
+valida, il flag strutturato del gruppo mantiene un avviso di cautela nel
+percorso media. Non serve confermare una nuova casella per un limite non
+bloccante. Il gruppo resta un solo prop, senza dedurre azioni del personaggio
+o animazioni testuali dei suoi pezzi.
+
+Per un prop aggiuntivo, le misure di una guida riconosciuta e verificata sono
+esplicitate come riferite al tempo zero. Un mobile già nella Picture Ambiente
+mantiene la precedente gestione delle dimensioni. Le note manuali, le guide
+modificate e le versioni storiche non vengono riscritte. Le reimportazioni
+parziali conservano gli avvisi delle guide non sostituite.
+
+## Mappa semantica opzionale
+
+Un pacchetto può dichiarare `stage.semantic_map` versione 1: il Compiler
+verifica hash delle due fonti, identità dei fatti, tempi e selettori contigui
+su righe UTF-8 e parti intere della descrizione. La mappa serve soltanto a
+evitare ripetizioni nelle nuove compilazioni; non viene inviata al modello.
+
+Per usarla importa **media e richiesta di base insieme**, includendo la camera,
+con descrizione `complete` o `approximate` priva di limitazioni bloccanti.
+Conserva invariata la base e verifica/attiva la guida
+Video pertinente. Il programma può omettere dalla sua copia di lavoro soltanto
+righe guida i cui fatti siano tutti coperti dalle frasi conservate nella base.
+Le frasi cambiate dalle normali trasformazioni di pose o misure non forniscono
+questa copertura. Temi, proprietà e riferimenti spaziali sconosciuti, oltre a
+`unmodeled` / `unmodeled_content`, rimangono protetti.
+
+Base modificata o arricchita, camera esclusa, mapping o media cambiati,
+provenienza insufficiente e importazione dei soli media non attivano questa
+ottimizzazione. Restano la priorità della richiesta corrente e il precedente
+comportamento conservativo. Le note manuali aggiunte alla guida sono conservate;
+la modifica della fonte originale ne impedisce l’uso. Una mappa assente non è
+un errore; una mappa opzionale invalida o di versione sconosciuta produce un
+avviso e non impedisce di importare media validi. I checksum errati degli asset
+continuano invece a bloccare il pacchetto.
+
+Non occorre modificare gli import precedenti: mantengono le proprie ricevute e
+versioni. Per provare la nuova ottimizzazione su un vecchio cut, reimporta
+esplicitamente il pacchetto con mappa preparando anche la base con camera,
+verifica il piano di sostituzione e genera una nuova compilazione. Nessuna
+riscrittura automatica dello storico. La copertura delle fonti non certifica
+la fedeltà della traduzione o la precisione di tempi e geometrie in H3.
+
+Le descrizioni `approximate` mantengono la classificazione e tutti gli avvisi
+originali di Stage. I segmenti relativi a ingressi dipendenti dalla camera o
+rapporti spaziali incerti non offrono copertura; i fatti espliciti indipendenti
+possono offrirla. Una limitazione sconosciuta protegge le frasi della sezione
+e delle figure/oggetti pertinenti; senza un’identità distinguibile il controllo
+resta conservativo. Un solo fatto protetto conserva l’intera riga guida. Le
+riprese `incomplete` restano escluse dalla nuova selezione, anche se integrate.
+
+Gli avvisi non bloccanti sono conservati nelle nuove ricevute e nei binding
+delle singole guide, mostrati anche nel percorso solo media e dopo la
+riapertura dei controlli della guida. Le reimportazioni parziali mantengono
+gli avvisi delle guide non sostituite. Gli avvisi non diventano azioni o testo
+da tradurre nel prompt. Per i vecchi import `approximate` senza mappa registrata
+serve una reimportazione esplicita di media e base con camera; la nuova
+compilazione non ricostruisce da sola i metadati mancanti.

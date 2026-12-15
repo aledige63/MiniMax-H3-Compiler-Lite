@@ -9,8 +9,8 @@ import { selectedAnalysis, analysisLabel, analysisProposals, renderAnalysisContr
 import {renderLibraryRows} from './project-library.js';
 import {planLibrarySlots} from './library-slots.js?v=local-saved-slots-v2';
 import {createEnhancementDialog} from './request-enhancement.js?v=3';
-import {createStageDialog} from './stage-import.js?v=7';
-import {stageProps,createPropsEditor,propPictureIds} from './stage-props.js?v=2';
+import {createStageDialog} from './stage-import.js?v=11';
+import {stageProps,createPropsEditor,propPictureIds,stageWarnings} from './stage-props.js?v=5';
 import {videoCutUsage,setVideoCutUsage} from './video-usage.js';
 import {pictureTasks, renderPictureProposals} from './picture-description.js';
 import {mergeSceneReferences, applyLibraryReference, sameReferenceValue} from './scene-reference-sync.js';
@@ -2413,6 +2413,7 @@ function guideControls(ref,kind,invalidate) {
   const descriptions={style:t('Fornisce soltanto lo stile visivo; non crea Subject o presenze.'),spatial_map:t('Il significato dei segni viene dal mapping: punto iniziale, destinazione e camera sono distinti.'),composition_previz:t('Guida di composizione, senza imporre identità, vestiti o fotogrammi identici.'),initial_composition:t('Posizioni iniziali delle figure mappate; identità e abiti provengono dai Subject. Non è un frame anchor.'),frame_anchor:t('Primo, ultimo o keyframe esplicito per il workflow indicato. Nessuna esecuzione automatica del workflow.'),camera:t('Trasferisce soltanto il movimento camera, senza aspetto, sfondo o audio.'),subject_motion:t('Trasferisce soltanto il movimento delle figure mappate, senza aspetto, sfondo, rigidità o audio.'),camera_and_subject_motion:t('Camera e movimento dei Subject in un solo slot Video; identità, abiti, sfondo e audio restano separati.')};
   body.append(el('p','field-help',descriptions[ref.role]||''));
   const props=stageProps(ref,draft);
+  for(const warning of stageWarnings(ref,draft))body.append(el('p','field-help',warning.text_en));
   const stage=(draft.stage_imports||[]).some(r=>r.producer?.name==='Stage'&&Object.values(r.references||{}).some(b=>b.reference_id===ref.id));
   if(stage)body.append(el('p','field-help',t('Il testo originale Stage resta conservato. Nelle nuove compilazioni le istruzioni standard riconosciute usano una forma compatta; le istruzioni personalizzate restano preservate.')));
   if(props.length)body.append(button(t('Props e sfondo…'),'button secondary small',()=>void (async()=>{

@@ -70,6 +70,135 @@ def integer(value, label, minimum=0):
     return value
 
 
+def inspect_scene_objects(manifest):
+    """Validate the optional group structure without interpreting project code."""
+    extensions = manifest.get('extensions', {})
+    if not isinstance(extensions, dict): fail('Estensioni Stage non valide.')
+    objects = extensions.get('stage.scene_objects', [])
+    if not isinstance(objects, list) or len(objects) > 64: fail('Oggetti di scena Stage non validi.')
+    identities = set()
+    for obj in objects:
+        if not isinstance(obj, dict): fail('Oggetto di scena Stage non valido.')
+        identity = plain(obj.get('id'), 'ID oggetto di scena', 200)
+        if identity in identities: fail('ID degli oggetti di scena duplicati.')
+        identities.add(identity)
+        plain(obj.get('name'), 'Nome oggetto di scena', 120)
+        plain(obj.get('guide_shape'), 'Sagoma oggetto di scena', 200)
+        if obj.get('object_type') not in {None, 'group'}:
+            fail('Tipo strutturato di oggetto Stage non supportato.')
+        if obj.get('object_type') != 'group' and any(k in obj for k in ('parts', 'count', 'instances')):
+            fail('Struttura o quantità di un oggetto Stage non supportata.')
+        if 'parts_move_during_shot' in obj and (obj.get('object_type') != 'group' or type(obj['parts_move_during_shot']) is not bool):
+            fail('Il movimento dei membri Stage richiede un gruppo e un valore booleano.')
+    structure = extensions.get('stage.object_structure')
+    groups = [o for o in objects if o.get('object_type') == 'group']
+    if structure is None:
+        if groups: fail('I gruppi Stage richiedono stage.object_structure.')
+        return
+    if (not isinstance(structure, dict) or type(structure.get('version')) is not int or structure['version'] != 1
+            or structure.get('object_types') != ['group'] or structure.get('scene_time_s') != 0
+            or type(structure.get('scene_time_s')) not in (int, float)
+            or structure.get('nested_groups') != 'not_supported' or structure.get('unnamed_groups') != 'not_exported'):
+        fail('Versione o convenzioni dei gruppi Stage non supportate.')
+    plain(structure.get('size_rule'), 'Regola dimensionale Stage', 1200)
+    if any(g.get('parts_move_during_shot') for g in groups):
+        plain(structure.get('moving_parts'), 'Regola dei membri Stage in movimento', 1200)
+    transform = structure.get('transform')
+    expected = dict(space='stage_world', units='m', up_axis='+Y', handedness='right',
+                    position='center of the part bounds', rotation='quaternion x,y,z,w')
+    if not isinstance(transform, dict) or any(transform.get(k) != v for k, v in expected.items()):
+        fail('Convenzioni delle trasformazioni Stage non supportate.')
+
+    def size(value):
+        if not isinstance(value, dict): fail('Misure del gruppo o del membro Stage non valide.')
+        for axis in ('length', 'width', 'height'):
+            if number(value.get(axis), 'Misura Stage') <= 0: fail('Le misure Stage devono essere positive.')
+        if (value.get('reference') != 'object_bounds_with_scale'
+                or type(value.get('measured_at_scene_time_s')) not in (int, float)
+                or value['measured_at_scene_time_s'] != 0):
+            fail('Riferimento o istante delle misure Stage non supportato.')
+
+    members = set()
+    figures = {f['id'] for f in manifest['figures']}
+    for group in groups:
+        if (group.get('role') != 'scene_object' or group.get('guide_shape_number') != 'plural'
+                or group['guide_shape'] not in {'the gray blocks', 'the simple 3D blocks'}
+                or type(group.get('count')) is not int or group['count'] != 1):
+            fail('Un gruppo Stage deve rappresentare un solo oggetto con sagoma plurale dichiarata.')
+        size(group.get('size_m'))
+        parts = group.get('parts')
+        if not isinstance(parts, list) or not 1 <= len(parts) <= 512: fail('Membri del gruppo Stage non validi.')
+        for part in parts:
+            if not isinstance(part, dict): fail('Membro del gruppo Stage non valido.')
+            identity = plain(part.get('id'), 'ID membro Stage', 200)
+            if identity in members or identity in identities or identity in figures:
+                fail('Un membro Stage non può essere duplicato, figura o oggetto autonomo.')
+            members.add(identity)
+            if len(members) > 512: fail('Troppi membri nei gruppi Stage.')
+            plain(part.get('name'), 'Nome membro Stage', 120)
+            plain(part.get('shape'), 'Forma membro Stage', 120)
+            size(part.get('size_m'))
+            for key, length in [('position_m', 3), ('rotation_xyzw', 4)]:
+                value = part.get(key)
+                if (not isinstance(value, list) or len(value) != length
+                        or any(type(v) not in (int, float) or not math.isfinite(v) for v in value)):
+                    fail('Trasformazione del membro Stage non valida.')
+            if abs(sum(v * v for v in part['rotation_xyzw']) - 1) > 0.00001:
+                fail('Il quaternione del membro Stage deve essere normalizzato.')
+
+
+LIGHT_CONVENTION = dict(
+    reference='stage_world', handedness='right', up_axis='+Y',
+    azimuth='0 deg toward +Z, 90 deg toward +X, 180 deg toward -Z, 270 deg toward -X; range [0, 360)',
+    elevation='0 deg on the XZ plane, positive toward +Y; range [-90, 90]',
+    vector='from the scene toward the light source (not the direction the rays travel)',
+    kind='directional (sun-like); no position, color or intensity')
+
+
+def inspect_light(manifest):
+    """Validate declared lighting metadata; never infer or emit lighting prose."""
+    extensions = manifest.get('extensions', {})
+    if not isinstance(extensions, dict): fail('Estensioni Stage non valide.')
+    if 'stage.light' not in extensions: return
+    light = extensions['stage.light']
+    if (not isinstance(light, dict) or type(light.get('version')) is not int or light['version'] != 1
+            or light.get('source') not in ('manual', 'photo_shadow')):
+        fail('Versione o origine della luce Stage non supportata.')
+    convention = light.get('convention')
+    if not isinstance(convention, dict) or any(convention.get(k) != v for k, v in LIGHT_CONVENTION.items()):
+        fail('Convenzioni della luce Stage non supportate.')
+    azimuth = number(light.get('azimuth_deg'), 'Azimut luce Stage')
+    elevation = number(light.get('elevation_deg'), 'Elevazione luce Stage', -90)
+    if azimuth >= 360 or elevation > 90: fail('Angoli della luce Stage fuori intervallo.')
+    vector = light.get('direction_to_light_world')
+    if (not isinstance(vector, list) or len(vector) != 3
+            or any(type(v) not in (int, float) or not math.isfinite(v) for v in vector)):
+        fail('Vettore della luce Stage non valido.')
+    az, el = math.radians(azimuth), math.radians(elevation)
+    expected = [math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)]
+    # Exported components are rounded to six decimal places; do not normalize
+    # or replace the source values in the import receipt.
+    if (any(abs(a - b) > 0.000001 for a, b in zip(vector, expected))
+            or abs(math.hypot(*vector) - 1) > 0.000002):
+        fail('Angoli e vettore della luce Stage non corrispondono.')
+    if light['source'] == 'manual':
+        if 'photo_shadow' in light or 'photo_id' in light:
+            fail('La luce manuale Stage non può conservare un’origine da ombra.')
+        return
+    shadow = light.get('photo_shadow')
+    if (not isinstance(shadow, dict) or shadow.get('uv_origin') != 'top_left'
+            or shadow.get('uv_range') != '0..1 of the photo width and height'):
+        fail('Coordinate dell’ombra Stage non supportate.')
+    points = shadow.get('points_uv')
+    if not isinstance(points, dict) or set(points) != {'object_base', 'object_top', 'shadow_tip'}:
+        fail('Servono i tre punti dichiarati dell’ombra Stage.')
+    for point in points.values():
+        if (not isinstance(point, list) or len(point) != 2
+                or any(type(v) not in (int, float) or not math.isfinite(v) or not 0 <= v <= 1 for v in point)):
+            fail('I punti dell’ombra Stage devono avere coordinate UV fra zero e uno.')
+    if 'photo_id' in light: plain(light['photo_id'], 'ID foto sorgente della luce Stage', 200)
+
+
 def inspect_video(path):
     import av
     started = time.monotonic()
@@ -272,6 +401,8 @@ def _inspect(zip_path, folder):
         try:
             GuideUsage(enabled=True, prompt_en=prompt, mappings=[GuideMapping(figure=f['guide_label'], role='motion' if kind == 'video' else 'figure', subject=i + 1) for i, f in enumerate(figures) if f['id'] in ids])
         except ValueError: fail('Il testo o le etichette della guida Stage non rispettano i limiti del Compiler.')
+    inspect_scene_objects(manifest)
+    inspect_light(manifest)
     return dict(manifest=manifest, assets=by_id, media=media, texts=texts, folder=folder, package_sha256=sha(zip_path))
 
 

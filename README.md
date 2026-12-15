@@ -1,10 +1,10 @@
 # MiniMax H3 Compiler Lite
 
-## Stable release 1.6.0
+## Stable release 1.7.0
 
-Stage import with preview and explicit mappings, editable requests with optional camera instructions, compact guides and consistent timelines. Direction fixes, library-trash management and controlled restart.
+Aligned with Stage 0.11.0: named groups, persistent warnings, light metadata and fact maps including safe segments of approximate descriptions.
 
-[Download 1.6.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.6.0) · [Guide](docs/GUIDA-1.6.0-EN.md) · [Stage](docs/IMPORTAZIONE-STAGE-EN.md) · [Release notes](docs/RELEASE-1.6.0-EN.md)
+[Download 1.7.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.7.0) · [Guide](docs/GUIDA-1.7.0-EN.md) · [Stage](docs/IMPORTAZIONE-STAGE-EN.md) · [Release notes](docs/RELEASE-1.7.0-EN.md)
 
 ## Download and install
 

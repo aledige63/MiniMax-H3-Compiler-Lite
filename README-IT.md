@@ -1,10 +1,10 @@
 # MiniMax H3 Compiler Lite
 
-## Release stabile 1.6.0
+## Release stabile 1.7.0
 
-Importazione Stage con anteprima e associazioni esplicite, richiesta modificabile con camera facoltativa, guide compatte e timeline coerente. Correzioni della regia, gestione del cestino e riavvio controllato.
+Allineata a Stage 0.11.0: gruppi nominati, avvisi persistenti, metadati luce e mappa dei fatti anche per segmenti sicuri di descrizioni approximate.
 
-[Download 1.6.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.6.0) · [Guide](docs/GUIDA-1.6.0-IT.md) · [Stage](docs/IMPORTAZIONE-STAGE-IT.md) · [Release notes](docs/RELEASE-1.6.0-IT.md)
+[Download 1.7.0](https://github.com/aledige63/MiniMax-H3-Compiler-Lite/releases/tag/v1.7.0) · [Guide](docs/GUIDA-1.7.0-IT.md) · [Stage](docs/IMPORTAZIONE-STAGE-IT.md) · [Release notes](docs/RELEASE-1.7.0-IT.md)
 
 ## Scaricamento e installazione
 
