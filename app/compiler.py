@@ -5,10 +5,10 @@ from collections import Counter
 from app.domain import CompileInput, CompileResult, Interpretation, definition_picture
 from app.direction import CAMERA_EVENT, GUIDE_EVENT, camera_instruction, guide_key, guide_text, guide_opening, subject_motion_bindings, guide_opening_constraints, opening_facts
 from app.shots import SHOT_EVENT, TAG, shot_cues, shot_instruction
-from app.voice import dialogue_voice_sources, voice_direction, voice_phrases, voice_sources, voice_translations
+from app.voice import dialogue_voice_sources, voice_direction, merge_voice_phrases, voice_phrases, voice_sources, voice_translations
 from app.physical import detail_entries, detail_key, detail_phrase
 from app.scale import scale_entries, scale_phrase, numeric_values, SCALE_RETENTION
-from app.inline_direction import expand_request_segments, request_segments, focus_duration_exceeds
+from app.inline_direction import ACTION_TIME_EVENT, expand_request_segments, request_segments, focus_duration_exceeds, render_action_times
 from app.camera_notes import camera_note_entries, camera_note_constraints
 
 SECTIONS = ("subject_definitions", "summary", "retention_analysis",
@@ -29,6 +29,14 @@ OPENING_SUBJECT = re.compile(
     r'(?P<subject><Subject [1-9][0-9]*>)',
     re.IGNORECASE,
 )
+QUOTED_PROSE = r'''"[^"]*"|“[^”]*”|(?<!\w)'[^']*'(?!\w)|‘[^’]*’'''
+SCENE_OPENING_PROSE = re.compile(
+    rf'(?P<quoted>{QUOTED_PROSE})|(?P<boundary>(?:^|(?<=[.!?}}]))\s*)'
+    r'the scene opens\b(?:\s+(?P<preposition>with|in|on)\b'
+    r'(?:\s+(?P<subjects><Subject \d+>(?:(?:,\s*(?:and\s+)?|\s+and\s+)<Subject \d+>)*)(?=\s))?)?',
+    re.IGNORECASE,
+)
+CAMERA_VIEW_OPENING = re.compile(r'^In ([^.!?]+?), the camera ([^.!?]+)\.', re.IGNORECASE)
 
 
 class StructuralError(ValueError):
@@ -62,7 +70,7 @@ def guide_opening_conflicts(data, text):
     # not a time advance; a conflicting opening after it is still checked.
     shots = list(SHOT_EVENT.finditer(text))
     if len(shots)>1: text=text[:shots[1].start()]
-    prose = re.sub(r'''"[^"]*"|“[^”]*”|(?<!\w)'[^']*'(?!\w)|‘[^’]*’''', '', text)
+    prose = re.sub(QUOTED_PROSE, '', text)
     states = {}
     for ref in data.active_video_guides:
         for token, facts in guide_opening_constraints(data, ref).items(): states.setdefault(token, []).append(facts)
@@ -88,6 +96,59 @@ def guide_opening_conflicts(data, text):
     return list(dict.fromkeys(errors))
 
 
+def remove_scene_opening_formula(narrative):
+    def replace(match):
+        if match['quoted'] is not None:
+            return match[0]
+        preposition = (match['preposition'] or '').lower()
+        subjects = match['subjects'] or ''
+        if preposition == 'with' and subjects:
+            verb = 'are' if subjects.count('<') > 1 else 'is'
+            opening = f'Initially, {subjects} {verb}'
+        elif preposition == 'with':
+            opening = 'The opening includes'
+        elif preposition in ('in', 'on'):
+            opening = f'The opening is set {preposition}' + (f' {subjects}' if subjects else '')
+        else:
+            opening = 'The shot begins'
+        return match['boundary'] + opening
+
+    return SCENE_OPENING_PROSE.sub(replace, narrative)
+
+
+def clean_first_action(narrative):
+    # Before dialogue and guide expansion, only skip opening cues and camera prose.
+    prefix = re.match(
+        r'(?:(?:\{\{(?:shot:s1|camera:main|guide:[^{}]+)\}\}|The camera [^.!?{}]+\.)\s+)*',
+        narrative, re.IGNORECASE)
+    action = narrative[prefix.end():]
+    action = re.sub(r'^(?:(?:Initially|From the first frame|At 00:00(?:[.:]0+)?)[,]?\s+)+',
+                    '', action, flags=re.IGNORECASE)
+    if prefix.end() and action != narrative[prefix.end():]:
+        action = action[:1].upper() + action[1:]
+    return prefix[0] + action
+
+
+def describe_first_shot(description):
+    _, marker, opening = description.partition('[Shot 1] ')
+    assert marker
+    opening = opening.lstrip().removeprefix('At 00:00.000, ').lstrip()
+    opening = opening.removeprefix('Use the following camera setup at the opening. ').lstrip()
+    throughout = 'Maintain the following camera setup throughout the cut. '
+    scoped = opening.startswith(throughout)
+    opening = opening.removeprefix(throughout).lstrip()
+    if match := CAMERA_VIEW_OPENING.match(opening):
+        opening = f'The camera {match[2]} in {match[1]}.' + opening[match.end():]
+    if opening.startswith('The scene is shown in '):
+        opening = 'The camera shows the scene in ' + opening.removeprefix('The scene is shown in ')
+    if opening.startswith(('The ', 'Use ', 'Maintain ', 'Keep ', 'Copy ', 'A ', 'An ')):
+        opening = opening[0].lower() + opening[1:]
+    if scoped and (first_sentence := re.search(r'[.!?](?=\s|$)', opening)):
+        end = first_sentence.end()
+        opening = opening[:end] + ' Maintain this camera setup throughout the cut.' + opening[end:]
+    return '[Shot 1] From the first frame, ' + opening
+
+
 def speech_copy_instruction(audio):
     full_source = audio.segment_start_s == 0 and abs(audio.end_s - audio.measured_duration_s) <= 1 / audio.sample_rate
     scope = "the entire speech recording" if full_source else f"the selected speech segment ({audio.segment_start_s:g}–{audio.end_s:g}s)"
@@ -107,6 +168,8 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
                              interpretation=plan, issues=[plan.question])
     narrative = plan.narrative_en
     assert narrative is not None
+    if ACTION_TIME_EVENT.search(narrative):
+        raise StructuralError('I marcatori Tempo vengono inseriti dal programma ai confini della richiesta.')
     from app.stage_guides import validate_motion_request
     validate_motion_request(data, narrative, StructuralError)
     notes = camera_note_entries(data)
@@ -234,6 +297,7 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         if prefix and prefix[-1] not in '.!?' and not prefix.endswith('}}'):
             raise StructuralError('Il segnaposto della guida deve essere una frase completa, non parte di una proposizione.')
     without_events = PLACEHOLDER.sub("", CAMERA_EVENT.sub('', GUIDE_EVENT.sub('', SHOT_EVENT.sub('', narrative))))
+    without_events = ACTION_TIME_EVENT.sub('', without_events)
     opening_errors = guide_opening_conflicts(data, narrative)
     if opening_errors:
         raise StructuralError('\n'.join(opening_errors + ['Ricompila o chiarisci le istruzioni incompatibili, senza cambiare i vincoli della guida.']))
@@ -396,13 +460,12 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         if match["listener"]:
             listener_cue = f"<Subject {match['listener']}> listens with lips completely closed throughout the off-screen line. "
         phrases = [phrase for audio in tone_sources for phrase in voice_phrases(audio, translated_tones)]
-        if match[1] in performances:
-            phrases.append(performances[match[1]])
+        phrases = merge_voice_phrases(phrases, performances.get(match[1]))
         tone = ', ' + ', '.join(phrases) if phrases else ''
         return (listener_cue + copy_instruction + lip_sync_cue + timing + f"{label} (S{number}){visibility} {verb}{tone}: "
                 f"<d>[{d.language}] {text}</d>.")
 
-    narrative = DIALOGUE_EVENT.sub(speech, narrative)
+    narrative = DIALOGUE_EVENT.sub(speech, render_action_times(clean_first_action(remove_scene_opening_formula(narrative))))
     narrative = CAMERA_EVENT.sub(lambda match: ' '.join(phrase for phrase in
         [camera_instruction(camera), translated_notes.get('main', '')] if phrase), narrative)
     # Stage images follow the tested order: opening/layout, action, exclusions.
@@ -417,6 +480,10 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
             following = narrative[event.end():]
             body, following = merge_opening_pose(data, reference, body, following)
             shot_index = len(SHOT_EVENT.findall(narrative[:event.start()])) - 1 if cues else 0
+            if shot_index == 0:
+                # The renderer supplies the same opening once, even with an initial camera.
+                body = body.removeprefix('From the first frame, ')
+                body = body[:1].upper() + body[1:]
             stage_endings.setdefault(shot_index, []).append((event.start(), ending))
             narrative = narrative[:event.start()] + '\n\n' + body + '\n\n' + following.lstrip()
         else:
@@ -444,6 +511,7 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
         lambda match: shot_instruction(cues[int(match[1][1:])-1], int(match[1][1:])-1)
             + (translated_notes[match[1]] + ' ' if match[1] in translated_notes else ''), narrative
     ) if cues else "[Shot 1] " + narrative
+    detailed = describe_first_shot(detailed)
     definitions, retention = [], []
     from app.stage_guides import adapted_environments, environment_layout_instruction, compact_motion_guide, human_motion_subjects
     adapted = adapted_environments(data)
@@ -605,6 +673,9 @@ def render(data: CompileInput, plan: Interpretation, input_hash: str) -> Compile
     if any(event.get('at_s', event.get('delay_s', 0)) >= duration
            for segment in request_segments(data) for event in segment['events'] if 'camera_id' in event):
         issues.append('Il tempo del blocco Regia deve precedere la fine del cut.')
+    if any(event['at_s'] >= duration for segment in request_segments(data)
+           for event in segment['events'] if event.get('action_time')):
+        issues.append('Il marcatore Tempo deve precedere la fine del cut.')
     if any(p.role=='frame_anchor' and p.guidance.anchor=='keyframe' and p.guidance.at_s>=duration for p in data.active_picture_guides):
         issues.append('Il keyframe deve cadere prima della fine della durata utile del cut.')
     if not 4 <= duration <= 15 or plan.estimated_duration_s > 15:

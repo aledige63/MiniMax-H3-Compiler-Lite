@@ -91,7 +91,7 @@ class SubjectScaleTests(unittest.TestCase):
         self.assertNotIn('<Subject 2>', result.prompt)
         self.assertEqual(sections['retention_analysis'].count('fully_preserved'), 1)
         self.assertNotIn('<Picture 1> (', sections['retention_analysis'])
-        self.assertEqual(sections['detailed_description'], '[Shot 1] <Subject 1> remains on the table.')
+        self.assertEqual(sections['detailed_description'], '[Shot 1] From the first frame, <Subject 1> remains on the table.')
 
     def test_second_photo_only_for_scale_is_active_and_uses_current_slot(self):
         raw = bottle_input()

@@ -1,5 +1,16 @@
 # Registro delle modifiche
 
+## 1.8.0 — 30 dicembre 2026
+
+- **+ Regia** permette di salvare un’inquadratura nel progetto e scegliere la vista laterale o di tre quarti. Il Compiler applica direttamente inquadratura, angolazione, movimento e soggetto selezionati nei blocchi.
+- **+ Shot** inserisce uno stacco al cursore. Scegli tempo e inquadratura, poi prosegui nella richiesta principale con azioni, riferimenti e dialoghi.
+- **+ Tempo** indica quando comincia un’azione senza stacco. Per esempio, inserisci il marcatore a 3,5 secondi e scrivi subito dopo l’azione. Il Compiler controlla ordine, durata e confini degli Shot.
+- La descrizione dettagliata comincia con `[Shot 1] From the first frame,` e la regia effettiva o il primo contenuto della scena. Restano i tempi degli stacchi successivi.
+- Ridotte le ripetizioni delle istruzioni di camera e dei parametri vocali. Le indicazioni aggiuntive distinte restano nella descrizione.
+
+[Release 1.8.0](docs/RELEASE-1.8.0-IT.md)
+
+
 ## 1.7.0 — 15 dicembre 2026
 
 - **Allineamento a Stage 0.11.0:** importazione dei gruppi nominati come un solo oggetto finale, associazioni esplicite ai props dell’ambiente e gestione delle dichiarazioni plurali. Geometrie anonime e copie non diventano automaticamente nuovi oggetti nominati.

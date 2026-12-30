@@ -84,7 +84,7 @@ class M4DomainTests(unittest.TestCase):
         self.assertIn('from the continuity context of <Video 2>',prompt)
         self.assertIn('[video continuation]',prompt);self.assertNotIn('<Picture',prompt)
         self.assertIn('<Video 2> (continuation source): fully_preserved',prompt)
-        self.assertIn('[Shot 1] The video continues from <Video 2>. <Subject 1> is seated',prompt)
+        self.assertIn('[Shot 1] From the first frame, the video continues from <Video 2>. <Subject 1> is seated',prompt)
         self.assertNotIn('<Audio',prompt);self.assertEqual(model_context(data)['continuity']['source_video'],'<Video 2>')
 
     def test_unselected_video_stays_out_of_prompt_and_unknown_video_tokens_block(self):

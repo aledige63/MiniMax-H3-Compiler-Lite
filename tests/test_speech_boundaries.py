@@ -101,7 +101,7 @@ class SpeechBoundaryTests(unittest.TestCase):
             estimated_duration_s=9.0, question=None)
         prompt = render(inputs, plan, 'deliveries').prompt
         for line in [
-            'An unseen narrator (S1) says in an off-screen voiceover: <d>[Italian] Era tardi.</d>.',
+            'From the first frame, an unseen narrator (S1) says in an off-screen voiceover: <d>[Italian] Era tardi.</d>.',
             f'<Subject 1> (S2) says: <d>[Italian] {original["text"]}</d>.',
             '<Subject 1> (S2) says in an off-screen voiceover: <d>[Italian]   Aspetta!  </d>.',
             'An unseen narrator (S1) says in an off-screen voiceover: <d>[Italian] Pioveva.</d>.',
@@ -136,7 +136,7 @@ class SpeechBoundaryTests(unittest.TestCase):
             narrative_en='{{dialogue:d2}} {{dialogue:d1}} {{dialogue:d3}}',
             summary_en='Two unseen voices are heard.', estimated_duration_s=6.0, question=None)
         prompt = render(inputs, plan, 'narrator-voices').prompt
-        self.assertIn('An unseen narrator with a male voice (S1) says in an off-screen voiceover: <d>[Italian] Lo so.</d>.', prompt)
+        self.assertIn('From the first frame, an unseen narrator with a male voice (S1) says in an off-screen voiceover: <d>[Italian] Lo so.</d>.', prompt)
         for line in ('Piove.', 'Andiamo!'):
             self.assertIn(f'An unseen narrator with a female voice (S2) says in an off-screen voiceover: <d>[Italian] {line}</d>.', prompt)
         self.assertEqual(model_context(inputs)['dialogues'][0]['speaker'], 'An unseen narrator with a female voice')

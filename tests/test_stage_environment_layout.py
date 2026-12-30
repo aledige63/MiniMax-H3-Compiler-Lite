@@ -127,8 +127,8 @@ class StageEnvironmentLayoutTests(unittest.TestCase):
         data = CompileInput.model_validate(raw)
         output = render(data, plan('{{guide:video_1}} The scene opens with <Subject 1> seated upright on the sofa, with both feet on the floor and hands resting on her thighs. <Subject 1> looks around the room. <Subject 1> stands up from the sofa in a natural and casual manner.'), 'upright').prompt
         detail = output.split('detailed_description:\n')[1]
-        self.assertIn('The scene opens with <Subject 1> seated upright on the sofa, with both feet on the floor and hands resting on her thighs.', detail)
+        self.assertIn('<Subject 1> is seated upright on the sofa, with both feet on the floor and hands resting on her thighs.', detail)
         self.assertIn('looks around the room', detail)
         self.assertIn('2.0s to 3.0s', detail)
-        self.assertIn('The scene opens with', detail)
+        self.assertNotIn('The scene opens with', detail)
 

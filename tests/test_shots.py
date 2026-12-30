@@ -46,7 +46,8 @@ class ShotRenderingTests(unittest.TestCase):
         self.assertNotIn("#full", context["request"])
         self.assertNotIn("Sono pronta", json.dumps(context))
         prompt = render(data, self.plan, "shots").prompt
-        self.assertIn("[Shot 1] The camera holds a static, eye-level full shot.", prompt)
+        self.assertIn("detailed_description:\n[Shot 1] From the first frame, the camera holds a static, eye-level full shot.", prompt)
+        self.assertEqual(prompt.count("From the first frame,"), 1)
         self.assertIn("[Shot 2] At 00:03.500, the camera cuts to a static, eye-level close-up.", prompt)
         self.assertIn("[Shot 3] At 00:07.000, the camera cuts to a static, eye-level full shot.", prompt)
         self.assertEqual(prompt.count("<d>[Italian]   Sono pronta!  </d>."), 1)
@@ -79,6 +80,7 @@ class ShotRenderingTests(unittest.TestCase):
         self.assertIn('primo piano', context['request'])
         result = render(inputs, self.plan, 'explicit-shots')
         self.assertTrue(result.structural_checks_passed)
+        self.assertIn('detailed_description:\n[Shot 1] From the first frame, <Subject 1> is seated.', result.prompt)
         self.assertIn('[Shot 2] At 00:03.500, the shot changes.', result.prompt)
         self.assertIn('[Shot 3] At 00:07.000, the shot changes.', result.prompt)
         self.assertEqual(result.prompt.count('<d>[Italian]   Sono pronta!  </d>.'), 1)
@@ -93,7 +95,7 @@ class ShotRenderingTests(unittest.TestCase):
         self.assertEqual([shot['id'] for shot in context['shot_sequence']], ['s1', 's2', 's3'])
         self.assertTrue(all(shot['has_camera_preset'] for shot in context['shot_sequence']))
         prompt = render(inputs, self.plan, 'explicit-preset').prompt
-        self.assertEqual(prompt.count('The camera holds a static, eye-level full shot.'), 1)
+        self.assertEqual(prompt.count('the camera holds a static, eye-level full shot.'), 1)
         self.assertIn('[Shot 2] At 00:03.500, the camera cuts to a static, eye-level close-up.', prompt)
 
     def test_explicit_shot_numbers_and_times_are_checked_before_inference(self):

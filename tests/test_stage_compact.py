@@ -48,7 +48,7 @@ class StageCompactTests(unittest.TestCase):
         data=CompileInput.model_validate(raw);before=data.model_dump()
         interpretation=inline_plan([dict(segment_id='r1'),dict(guide_id='picture_3'),dict(action_en='<Subject 1> waits.'),dict(segment_id='r2'),dict(action_en='<Subject 1> stands up.')]).model_copy(update={'camera_notes_en':{'c2':'Until the Subject stops.'}}).interpretation()
         output=render(data,interpretation,'stage-inline').prompt
-        self.assertIn('The camera holds a static shot.',output);self.assertIn('After 2 seconds, the camera moves upward in a pedestal move.',output)
+        self.assertIn('From the first frame, the camera holds a static shot.',output);self.assertIn('After 2 seconds, the camera moves upward in a pedestal move.',output)
         self.assertIn('Until the Subject stops.',output);self.assertEqual(output.split('detailed_description:\n')[1].count('[Shot 1] '),1);self.assertEqual(data.model_dump(),before)
 
     def test_multiple_exporter_aliases_without_repeated_articles_are_compacted(self):
@@ -148,6 +148,7 @@ class StageValidatedWordingTests(unittest.TestCase):
         interpretation = plan('{{guide:picture_3}} <Subject 1> is sitting naturally on the sofa of <Subject 2> with her feet resting on the floor. <Subject 1> stands up after 2 seconds.')
         result = render(data, interpretation, 'validated')
         detail = result.prompt.split('detailed_description:\n')[1].split('\n\noverall_soundscape:')[0]
+        self.assertEqual(detail.count('From the first frame,'), 1)
         self.assertIn('From the first frame, <Subject 1> already has its referenced appearance', detail)
         self.assertIn('existing sofa in <Subject 2>', detail)
         self.assertIn('<Subject 1> sits naturally upright', detail)

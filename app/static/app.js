@@ -19,7 +19,7 @@ import { cameraPreview, hasCameraSelection, cameraTag, shotPresetSnapshots } fro
 import {renderCameraSettings,cameraExtraLabels,normalizeCameraSettings} from './camera-settings.js?v=optics-focus-v2';
 import { applyUploadedAudio } from "./audio-upload.js";
 import { audioTimeline } from "./audio-timeline.js";
-import { requestShotSequence, appendRequestShot } from "./request-shots.js";
+import { shotPosition, insertRequestShot, requestTimecode, checkInsertionPoint } from "./request-shots.js?v=shot-tempo-v1";
 import {createRequestEditor, cameraMarkers, nextCameraId} from './request-editor.js?v=optics-focus-v2';
 import { createUserSettings, serviceFor, modelLabel, eligibleModels } from "./user-settings.js?v=llm-connections";
 import { createAppearance } from "./appearance.js?v=1";
@@ -219,34 +219,59 @@ function insertRequest(text) {
   input.focus();
 }
 
-async function addRequestShot() {
+async function addRequestShot(cursor) {
   const request = draft.request;
-  const shots = requestShotSequence(request);
-  const count = shots.length || (request.trim() ? 1 : 0);
+  checkInsertionPoint(request, cursor);
+  const {number, previousTime, nextTime} = shotPosition(request, cursor);
+  const duration = draft.declared_duration_s ?? 15;
+  if (nextTime === 0) throw new Error(t("Posiziona il cursore dopo l’apertura del cut."));
   const cutId = workspace.id, tick = draftTick;
   const content = el("div");
-  let at = count ? "" : 0;
-  let description = "", tag = "";
+  let at = number > 1 ? "" : 0;
+  let tag = "";
   const time = field(t("Inizio nel cut · secondi"), at, value => { at = value === "" ? "" : Number(value); },
-    {type:"number", min:count ? (shots.at(-1)?.at_s || 0) + 0.001 : 0, max:(draft.declared_duration_s ?? 15) - 0.001, draft:false});
+    {type:"number", min:number > 1 ? Number((previousTime + 0.001).toFixed(3)) : 0,
+      max:Number((Math.min(duration, nextTime ?? duration) - 0.001).toFixed(3)), draft:false});
   const timeInput = time.querySelector("input");
-  timeInput.required = true; timeInput.step = "0.001"; timeInput.readOnly = !count;
-  const action = field(t("Cosa accade nello Shot"), "", value => { description = value; },
-    {multiline:true, rows:4, draft:false, placeholder:t("Descrivi inquadratura, azioni e battute da richiamare.")});
-  action.querySelector("textarea").required = true;
-  content.append(time, selectField(t("Inquadratura salvata · facoltativa"), "",
-    [["", t("Come descritta qui sotto")], ...(workspace.camera_presets || []).map(p => [p.tag, p.name])],
-    value => { tag = value; }, {draft:false}), action,
-    el("p", "field-help", t("Lo Shot viene aggiunto in fondo alla richiesta. Il tempo indica il momento del cambio dall’inizio del cut.")));
-  if (!shots.length && count) content.append(el("p", "field-help", t("Il testo già scritto diventa Shot 1, dall’inizio del cut.")));
-  if (!await dialog(tr`Aggiungi Shot ${count + 1}`, content, t("Inserisci Shot"))) return;
-  if (workspace.id !== cutId || draftTick !== tick) throw new Error(t("La richiesta è cambiata. Riapri + Shot per usare il testo aggiornato."));
-  const updated = appendRequestShot(request, at, description, tag, draft.declared_duration_s ?? 15);
-  $('request').setRangeText(updated,0,$('request').value.length);
-  draft.request = $('request').value;
-  markDraft();
-  $("request").focus(); $("request").setSelectionRange(draft.request.length, draft.request.length);
-  feedback(tr`Shot ${count + 1} inserito. Puoi modificare testo e tempo nella richiesta.`);
+  timeInput.required = true; timeInput.step = "0.001"; timeInput.readOnly = number === 1;
+  content.append(time, selectField(t("Inquadratura"), "",
+    [["", t("Da descrivere nella richiesta")], ...(workspace.camera_presets || []).map(p => [p.tag, p.name])],
+    value => { tag = value; }, {draft:false}),
+    el("p", "field-help", t("Lo Shot inserisce uno stacco al cursore. Scrivi le azioni nella richiesta.")));
+  let updated;
+  if (!await dialog(tr`Aggiungi Shot ${number}`, content, t("Inserisci Shot"), () => {
+    if (workspace.id !== cutId || draftTick !== tick) throw new Error(t("La richiesta è cambiata. Riapri + Shot per usare il testo aggiornato."));
+    updated = insertRequestShot(request, cursor, at, tag, duration);
+  })) return;
+  const input = $("request");
+  input.setRangeText(updated.text, 0, input.value.length);
+  input.dispatchEvent(new Event('input', {bubbles:true}));
+  input.focus(); input.setSelectionRange(updated.cursor, updated.cursor);
+  feedback(tr`Shot ${number} inserito. Puoi modificare testo e tempo nella richiesta.`);
+}
+
+async function addRequestTime(cursor) {
+  const input = $("request"), request = draft.request;
+  checkInsertionPoint(request, cursor);
+  shotPosition(request, cursor);
+  const cutId = workspace.id, tick = draftTick, duration = draft.declared_duration_s ?? 15;
+  const content = el('div');
+  let at = '';
+  const fieldTime = field(t('Tempo nel cut · secondi'), at, value => { at = value === '' ? '' : Number(value); },
+    {type:'number', min:0, max:Number((duration - 0.001).toFixed(3)), draft:false});
+  const timeInput = fieldTime.querySelector('input');
+  timeInput.required = true; timeInput.step = '0.001';
+  content.append(fieldTime, el('p', 'field-help', t('Il tempo si applica all’azione che scrivi subito dopo il marcatore, nello stesso Shot.')));
+  let timestamp;
+  if (!await dialog(t('Aggiungi Tempo'), content, t('Inserisci Tempo'), () => {
+    if (workspace.id !== cutId || draftTick !== tick) throw new Error(t('La richiesta è cambiata. Riapri + Tempo.'));
+    timestamp = requestTimecode(at, duration);
+  })) return;
+  const before = cursor && !/\s$/.test(request.slice(0, cursor)) ? ' ' : '';
+  const marker = `${before}[Tempo ${timestamp}] `;
+  input.setRangeText(marker, cursor, cursor);
+  input.dispatchEvent(new Event('input', {bubbles:true}));
+  input.focus(); input.setSelectionRange(cursor + marker.length, cursor + marker.length);
 }
 
 function referenceChoices() {
@@ -716,10 +741,11 @@ function updateButtons() {
   lockedCutControls.clear();
   $('request').disabled = !workspace || commandBusy || navigationBusy || finalizedScene();
   $('add-regia').disabled = !workspace || commandBusy || navigationBusy || finalizedScene() || !directionOptions;
+  for (const id of ['add-shot', 'add-time']) $(id).disabled = !workspace || commandBusy || navigationBusy || finalizedScene();
   $('enhance-request').disabled = !workspace || commandBusy || navigationBusy || finalizedScene() || !draft?.request?.trim();
   $('import-stage').disabled = !workspace || commandBusy || navigationBusy || finalizedScene() || activeJob();
   $("soundscape-text").disabled = !workspace || commandBusy || draft.ambient_sound;
-  for (const id of ["add-unit", "add-dialogue", "import-dialogues", "save-draft", "add-shot"]) $(id).disabled = !workspace || commandBusy;
+  for (const id of ["add-unit", "add-dialogue", "import-dialogues", "save-draft"]) $(id).disabled = !workspace || commandBusy;
   $("add-audio").disabled = !workspace || commandBusy || (draft?.audio_references?.length || 0) >= 3;
   $("add-video").disabled = !workspace || commandBusy || finalizedScene() || (draft?.videos?.length || 0) >= 3;
   $("add-picture").disabled = !workspace || commandBusy || (draft?.pictures.length ?? 0) >= 9;
@@ -1261,7 +1287,14 @@ $("add-unit").addEventListener("click", () => withCommand(() => addItem("unit"))
 $("add-dialogue").addEventListener("click", () => withCommand(() => addItem("dialogue")));
 $("import-dialogues").addEventListener("click", () => withCommand(importQuotedDialogues));
 for (const id of ["compile", "compile-top"]) $(id).addEventListener("click", () => withCommand(compile));
-$("add-shot").addEventListener("click", () => withCommand(addRequestShot));
+$("add-shot").addEventListener("click", () => {
+  const {start} = requestEditor.selection();
+  return withCommand(() => addRequestShot(start));
+});
+$("add-time").addEventListener("click", () => {
+  const {start} = requestEditor.selection();
+  return withCommand(() => addRequestTime(start));
+});
 $("save-manual").addEventListener("click", () => withCommand(saveManual));
 $("edit-proposal").addEventListener("click", () => {
   const proposal = displayedProposal();
@@ -2215,13 +2248,17 @@ $("audio-files").onchange = () => { const files = [...$("audio-files").files]; i
 enableDrop($("image-drop"), files => uploadFiles("picture", files));
 enableDrop($("audio-drop"), files => uploadFiles("audio", files));
 
-async function saveCameraPreset() {
-  const camera = clone(draft.camera);
-  if (!hasCameraSelection(camera)) return;
+async function saveCameraPreset({selection=draft.camera, previous=editingCameraPreset, clearGeneral=true}={}) {
+  if (!hasCameraSelection(selection)) return;
+  const camera = clone(selection);
+  const projectId = workspace.project_id, cutId = workspace.id, tick = draftTick;
   camera.subject = null;
   camera.placement = "as_requested";
   camera.dialogue_id = null;
-  const previous = editingCameraPreset;
+  if (camera.focus?.target || camera.focus?.from_target || camera.focus?.to_target) {
+    camera.focus = camera.focus.depth ? {depth:camera.focus.depth} : null;
+  }
+  if (!hasCameraSelection(camera)) throw new Error(t('Scegli una regolazione di camera riutilizzabile nel progetto.'));
   const content = el("div");
   let name = previous?.name || "";
   let tag = previous?.tag || "";
@@ -2236,10 +2273,9 @@ async function saveCameraPreset() {
   nameField.querySelector("input").required = true;
   if (previous) tagInput.readOnly = true;
   content.append(nameField, tagField, el("p", "field-help",
-    t("Si salvano inquadratura, angolazione, movimento e note. Indica il Subject e il tempo quando richiami il tag nella richiesta.")));
+    t("Il preset salva le regolazioni della camera. Subject, bersagli del fuoco e tempo si scelgono nel cut.")));
   if (previous) content.append(el("p", "field-help", t("Le modifiche saranno usate nelle nuove compilazioni che richiamano questo tag.")));
   if (!await dialog(previous ? tr`Modifica #${previous.tag}` : t("Salva inquadratura nel progetto"), content, t("Salva inquadratura"))) return;
-  const projectId = workspace.project_id, cutId = workspace.id, tick = draftTick;
   const latestProjects = await request("/api/projects");
   const project = latestProjects.find(value => value.id === projectId);
   if (!project || workspace.id !== cutId) throw new Error(t("Il progetto selezionato è cambiato."));
@@ -2247,10 +2283,10 @@ async function saveCameraPreset() {
     command_id:newCommandId(), expected_revision:project.revision,
     expected_preset_revision:previous?.revision || 0, name, camera
   }, async value => {
-    workspace.camera_presets = value.camera_presets;
-    editingCameraPreset = null;
+    if (workspace?.project_id === projectId) workspace.camera_presets = value.camera_presets;
+    if (clearGeneral) editingCameraPreset = null;
     projects = await request("/api/projects");
-    if (draftTick === tick) {
+    if (clearGeneral && workspace?.id === cutId && draftTick === tick) {
       draft.camera = null;
       markDraft();
       await saveDraft();
@@ -2348,15 +2384,15 @@ function cameraBlockLabel(camera) {
 
 let cameraDialogTab='ripresa';
 
-async function openCameraBlock(id=null) {
+async function openCameraBlock(id=null, retained=null) {
   if(!workspace||commandBusy||navigationBusy||finalizedScene()||!directionOptions)return;
-  const cutId=workspace.id,tick=draftTick,position=requestEditor.selection();
+  const cutId=workspace.id,tick=draftTick,position=retained?.position || requestEditor.selection();
   const existing=(draft.camera_blocks||[]).find(block=>block.id===id);
   const legacy=!id&&hasCameraSelection(draft.camera);
-  let camera=clone(existing?.camera || (legacy?draft.camera:null) || {framing:null,angle:null,movement:null,amplitude:null,speed:null,subject:null,notes:''});
+  let camera=clone(retained?.camera || existing?.camera || (legacy?draft.camera:null) || {framing:null,angle:null,movement:null,amplitude:null,speed:null,subject:null,notes:''});
   camera.placement='as_requested';camera.dialogue_id=null;
   const content=el('div','camera-block-dialog');
-  let remove=false,cameraDialogError='';
+  let remove=false,saveAsPreset=false,cameraDialogError='';
   function render() {
     const focusedField=content.contains(document.activeElement)?document.activeElement.dataset.cameraField:null;
     content.replaceChildren();
@@ -2374,10 +2410,16 @@ async function openCameraBlock(id=null) {
     },{draft:false}));
     const settings=el('div','camera-settings-host'),preview=el('p','camera-selection-preview'),error=el('p','field-help error');
     error.setAttribute('role','alert');preview.setAttribute('aria-live','polite');content.append(settings,preview,error);
+    const savePreset=button(t('Salva come inquadratura'),'button secondary small',()=>{
+      saveAsPreset=true;
+      closeCurrentDialog();
+    });
+    content.append(savePreset);
     const updateState=message=>{
       cameraDialogError=message;error.textContent=message?t(message):'';error.hidden=!message;
       preview.textContent=hasCameraSelection(camera)?cameraBlockLabel(camera):t('Scegli almeno un’impostazione per il blocco Regia.');
       $('dialog-submit').disabled=!hasCameraSelection(camera)||Boolean(message);
+      savePreset.disabled=$('dialog-submit').disabled;
     };
     const controls=renderCameraSettings(settings,camera,directionOptions,draft.active_units||[],{t,tab:cameraDialogTab,onTab:tab=>{cameraDialogTab=tab;},onChange:updateState});
     updateState(controls.error());
@@ -2389,6 +2431,12 @@ async function openCameraBlock(id=null) {
   const accepted=dialog(id?t('Modifica blocco Regia'):t('Inserisci regia al cursore'),content,id?t('Applica modifiche'):t('Inserisci'));
   $('action-dialog').classList.add('camera-dialog');$('dialog-submit').disabled=!hasCameraSelection(camera)||Boolean(cameraDialogError);
   const ok=await accepted;$('action-dialog').classList.remove('camera-dialog');
+  if(saveAsPreset&&workspace?.id===cutId&&draftTick===tick&&!finalizedScene()&&!navigationBusy){
+    normalizeCameraSettings(camera);
+    await withCommand(()=>saveCameraPreset({selection:camera,previous:null,clearGeneral:false}));
+    if(workspace?.id===cutId&&draftTick===tick) await openCameraBlock(id,{camera,position});
+    return;
+  }
   if(!ok&&!remove){if(workspace?.id===cutId&&draftTick===tick){$('request').focus();$('request').setSelectionRange(position.start,position.end);}return;}
   if(workspace?.id!==cutId||draftTick!==tick||finalizedScene()||commandBusy||navigationBusy){feedback(t('La richiesta è cambiata mentre il popup era aperto. Riapri la regia nel punto desiderato.'),true);return;}
   if(remove)requestEditor.removeBlock(id);

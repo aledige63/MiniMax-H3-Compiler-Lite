@@ -1,4 +1,4 @@
-import { english, serverTemplates } from "./en.js?v=1";
+import { english, serverTemplates } from "./en.js?v=3";
 
 let language = "it";
 

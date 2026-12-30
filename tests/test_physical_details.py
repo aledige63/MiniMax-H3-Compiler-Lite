@@ -54,7 +54,7 @@ class PhysicalDetailTests(unittest.TestCase):
         self.assertNotIn('fully_preserved', sections['retention_analysis'])
         self.assertNotIn('<Subject 2>', prompt)
         self.assertNotIn('<Picture 3> (', sections['retention_analysis'])
-        self.assertEqual(sections['detailed_description'], '[Shot 1] <Subject 1> raises the right forearm.')
+        self.assertEqual(sections['detailed_description'], '[Shot 1] From the first frame, <Subject 1> raises the right forearm.')
         self.assertNotIn('left hand', prompt)
 
     def test_add_modify_and_description_only_are_distinct_and_slots_follow_ids(self):

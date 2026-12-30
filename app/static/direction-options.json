@@ -89,6 +89,18 @@
       "hint": "Inclinazione del quadro, distinta dal movimento di roll."
     },
     {
+      "value": "side",
+      "label": "Vista laterale",
+      "en": "side view",
+      "hint": "Ripresa di profilo. Se conta il lato, specificalo nelle note di regia."
+    },
+    {
+      "value": "three_quarter",
+      "label": "Vista di tre quarti",
+      "en": "three-quarter view",
+      "hint": "Ripresa obliqua tra la vista frontale e il profilo. Se conta il lato, specificalo nelle note di regia."
+    },
+    {
       "value": "over_shoulder",
       "label": "Oltre la spalla",
       "en": "over-the-shoulder view",

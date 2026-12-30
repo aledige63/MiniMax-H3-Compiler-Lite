@@ -29,7 +29,7 @@ class AudioCopyTests(unittest.TestCase):
         for audio in inputs.audio_references:
             instruction = f'Copy the entire speech recording from {audio.token} unchanged, preserving its original voice, words, timing and delivery.'
             self.assertIn(f'{audio.token} (appears in [Shot 1]): partially_copy - {instruction}', retention)
-            self.assertLess(detailed.index(instruction), detailed.index(f'<d>[Italian] {audio.transcript}</d>.'))
+            self.assertLess(detailed.lower().index(instruction.lower()), detailed.index(f'<d>[Italian] {audio.transcript}</d>.'))
             self.assertIn('Do not truncate, regenerate or time-stretch the recording.', detailed)
         self.assertNotIn('fully_copy', retention)
         self.assertEqual(detailed.count('</d>.'), 2)

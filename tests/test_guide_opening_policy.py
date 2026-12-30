@@ -33,7 +33,9 @@ class OpeningPolicyTests(unittest.TestCase):
             text=f'{prefix} <Subject 1> standing in the center of the frame, facing the camera.'
             narrative='{{guide:video_1}} '+text+' At 3.8s, <Subject 1> leaves on the left. From 4.6s onward, <Subject 1> stays out of frame.'
             result=render(data,plan(narrative),'exit')
-            for exact in [text,'At 3.8s, <Subject 1> leaves on the left.','From 4.6s onward, <Subject 1> stays out of frame.']:
+            expected = ('<Subject 1> is standing in the center of the frame, facing the camera.'
+                        if prefix == 'The scene opens with' else text.removeprefix('Initially, '))
+            for exact in [expected,'At 3.8s, <Subject 1> leaves on the left.','From 4.6s onward, <Subject 1> stays out of frame.']:
                 self.assertIn(exact,result.prompt)
 
     def test_real_state_conflicts_have_specific_diagnostics(self):
@@ -49,6 +51,14 @@ class OpeningPolicyTests(unittest.TestCase):
         self.assertEqual(facts['<Subject 8>']['presence'],'in_frame')
         coherent='{{guide:video_3}} The scene opens with <Subject 5> outside the frame. Initially, <Subject 8> is partly visible on the left.'
         self.assertEqual(guide_opening_conflicts(data,coherent),[])
+        interpretation = plan(coherent + ' A sign reads "The scene opens here."').model_copy(
+            update={'summary_en': '<Subject 5> enters later.'})
+        result = render(data, interpretation, 'delayed-entry')
+        description = result.prompt.split('detailed_description:\n', 1)[1]
+        self.assertTrue(description.startswith('[Shot 1] From the first frame, '))
+        self.assertNotIn('the camera frames the scene.', description)
+        self.assertIn('<Subject 5> is outside the frame.', description)
+        self.assertIn('A sign reads "The scene opens here."', description)
         self.assertTrue(guide_opening_conflicts(data,'{{guide:video_3}} At the opening, <Subject 5> is walking.'))
 
     def test_structured_initial_state_is_used_without_reading_final_state(self):

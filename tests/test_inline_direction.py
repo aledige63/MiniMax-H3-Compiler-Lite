@@ -60,6 +60,68 @@ class InlineDirectionTests(unittest.TestCase):
         self.assertNotIn('[[regia:',detailed)
         self.assertEqual(detailed.count('At 2 seconds,'),1)
 
+    def test_first_frame_and_configured_delivery_appear_once(self):
+        line = data().dialogues[0].model_dump()
+        line.update(voice_emotion='calm', voice_mode='normal', text='Ciao come stai oggi?')
+        raw = self.raw | dict(request='[[regia:c1]] <Subject 1> è seduta e dice battuta d1.',
+                              dialogues=[line], camera_blocks=[block('c1', framing='medium_close',
+                              angle='high', movement='static', subject=1)])
+        parts = [dict(segment_id='r1'), dict(action_en='Initially, <Subject 1> is seated.'),
+                 dict(dialogue_id='d1', performance_en='in a calm tone at a normal speaking volume and pace')]
+        expected = ('[Shot 1] From the first frame, the camera holds a static, high-angle medium close-up '
+                    'of <Subject 1>. <Subject 1> is seated. <Subject 1> (S1) says, in a calm tone, '
+                    'at a normal speaking volume and pace: <d>[Italian] Ciao come stai oggi?</d>.')
+        self.assertEqual(self.detailed(raw, parts), expected)
+        parts[-1]['performance_en'] = 'In a calm tone, and at a normal speaking volume and pace, reassuringly'
+        self.assertEqual(self.detailed(raw, parts), expected.replace('pace:', 'pace, reassuringly:'))
+
+    def test_leading_camera_duplicate_is_removed_without_losing_actions_or_later_camera(self):
+        raw = self.raw | dict(request='[[regia:c1]] <Subject 1> attende. Poi la camera avanza.',
+                              camera_blocks=[block('c1', framing='medium', angle='high', movement='static', subject=1)])
+        camera = 'The camera holds a static medium shot from a high angle, targeting <Subject 1>.'
+        action = '<Subject 1> waits. Then the camera pushes in slowly.'
+        detail = self.detailed(raw, [dict(segment_id='r1'), dict(action_en=camera + ' ' + action)])
+        self.assertEqual(detail, '[Shot 1] From the first frame, the camera holds a static, high-angle medium shot of <Subject 1>. ' + action)
+        for unique in (camera.replace('targeting <Subject 1>', 'targeting <Subject 2>'),
+                       camera.replace('medium shot', 'wide shot'),
+                       camera.removesuffix('.') + ' for three seconds.'):
+            with self.subTest(unique=unique):
+                detail = self.detailed(raw, [dict(segment_id='r1'), dict(action_en=unique + ' ' + action)])
+                self.assertIn(unique, detail)
+        with self.assertRaisesRegex(StructuralError, 'senza tradurre l’azione'):
+            self.detailed(raw, [dict(segment_id='r1'), dict(action_en=camera)])
+
+    def test_static_shot_on_and_of_are_equivalent_only_for_the_same_target(self):
+        raw = self.raw | dict(request='[[regia:c1]] <Subject 2> attende.',
+                              camera_blocks=[block('c1', framing='medium', movement='static', subject=2)])
+        camera = 'The camera holds a static medium shot on <Subject 2>.'
+        action = '<Subject 2> waits.'
+        def detail(sentence):
+            return self.detailed(raw, [dict(segment_id='r1'), dict(action_en=sentence + ' ' + action)])
+        self.assertEqual(detail(camera), '[Shot 1] From the first frame, the camera holds a static medium shot of <Subject 2>. ' + action)
+        for unique in (camera.replace('Subject 2', 'Subject 1'), camera[:-1] + ' for three seconds.'):
+            self.assertIn(unique, detail(unique))
+
+    def test_menu_camera_stays_out_of_translation_and_only_full_restatements_are_removed(self):
+        action = '<Subject 2> waits.'
+        for angle, view, suffix in [('side', 'side view', 'the side'),
+                                    ('three_quarter', 'three-quarter view', 'a three-quarter angle')]:
+            raw = self.raw | dict(request='[[regia:c1]] <Subject 2> attende.',
+                                  camera_blocks=[block('c1', framing='medium', angle=angle,
+                                                       movement='static', subject=2)])
+            events = model_context(CompileInput.model_validate(raw))['request_segments'][0]['events']
+            self.assertEqual(events, [{'camera_id': 'c1'}])
+            camera = f'The camera holds a static medium shot from a {view}, targeting <Subject 2>.'
+            def detail(text):
+                return self.detailed(raw, [dict(segment_id='r1'), dict(action_en=text)])
+            expected = f'[Shot 1] From the first frame, the camera holds a static medium shot of <Subject 2> from {suffix}. '
+            self.assertEqual(detail(camera + ' ' + action), expected + action)
+            self.assertEqual(detail(action + ' ' + camera), expected + action + ' ' + camera)
+            for change in (camera.replace(view, 'low angle'), camera.replace('medium', 'wide'),
+                           camera.replace('static', 'moving'), camera.replace('Subject 2', 'Subject 1'),
+                           camera[:-1] + ' for three seconds.', camera.replace(', targeting <Subject 2>', '')):
+                self.assertIn(change, detail(change + ' ' + action))
+
     def test_explicit_camera_times_are_program_owned_and_relative_delays_stay_relative(self):
         for prefix,field,phrase in [('A 2 secondi,','at_s','At 2 seconds,'),('At 00:02.500,','at_s','At 2.5 seconds,'),
                                      ('dopo 2 secondi','delay_s','After 2 seconds,'),('After 2 seconds,','delay_s','After 2 seconds,')]:
@@ -83,6 +145,43 @@ class InlineDirectionTests(unittest.TestCase):
             self.assertEqual(result.status,'proposal')
             self.assertFalse(result.confirmation_allowed)
             self.assertIn('Il tempo del blocco Regia deve precedere la fine del cut.',result.issues)
+
+    def test_action_time_is_rendered_at_its_segment_without_creating_a_shot(self):
+        raw = self.raw | dict(request='<Subject 1> è seduta. [Tempo 00:03.500] <Subject 1> si alza.',
+                              camera_blocks=[], declared_duration_s=8.0)
+        inputs = CompileInput.model_validate(raw)
+        segments = model_context(inputs)['request_segments']
+        self.assertEqual(segments[1]['events'], [{'action_time': True, 'at_s': 3.5}])
+        self.assertNotIn('[Tempo', segments[1]['text'])
+        wire = dict(narrative_parts={'r1': [dict(action_en='<Subject 1> is seated.')],
+                                     'r2': [dict(action_en='<Subject 1> stands up.')]},
+                    summary_en='<Subject 1> stands up.', estimated_duration_s=8.0, question=None)
+        interpretation = NarrativePlan.model_validate(wire, context={'request_segments': segments}).interpretation()
+        rendered = render(inputs, interpretation, 'action-time')
+        self.assertTrue(rendered.confirmation_allowed)
+        self.assertIn('detailed_description:\n[Shot 1] From the first frame, <Subject 1> is seated. At 00:03.500, <Subject 1> stands up.', rendered.prompt)
+        self.assertNotIn('[Shot 2]', rendered.prompt)
+        self.assertEqual(rendered.prompt.count('At 00:03.500,'), 1)
+
+    def test_action_time_validates_opening_and_coexists_with_existing_general_camera(self):
+        raw = self.raw | dict(request='[Tempo 00:00.000] <Subject 1> attende. [Tempo 00:03.500] <Subject 1> entra.',
+                              camera_blocks=[], declared_duration_s=8.0,
+                              camera=dict(movement='static', placement='opening'))
+        inputs = CompileInput.model_validate(raw)
+        wire = dict(narrative_parts={'r1': [dict(camera_id='main'), dict(action_en='<Subject 1> waits.')],
+                                     'r2': [dict(action_en='<Subject 1> enters.')]},
+                    summary_en='<Subject 1> waits, then enters.', estimated_duration_s=8.0, question=None)
+        context = {'request_segments': request_segments(inputs), 'allow_general_camera': True}
+        interpretation = NarrativePlan.model_validate(wire, context=context).interpretation()
+        detailed = render(inputs, interpretation, 'opening-time').prompt.split('detailed_description:\n')[1]
+        self.assertTrue(detailed.startswith('[Shot 1] From the first frame, the camera'))
+        self.assertIn('At 00:00.000, <Subject 1> waits. At 00:03.500, <Subject 1> enters.', detailed)
+        for request in ('[Tempo 00:08.000] <Subject 1> attende.', '[Tempo 00:02.500]',
+                        '[Tempo 00:02.500] [Tempo 00:03.500] <Subject 1> attende.',
+                        '[Tempo 00:04.000] <Subject 1> attende. [Tempo 00:03.000] <Subject 1> entra.',
+                        '[Shot 1] <Subject 1> attende. [Shot 2] At 00:03.000, [Tempo 00:02.000] <Subject 1> entra.'):
+            with self.subTest(request=request), self.assertRaises(ValidationError):
+                CompileInput.model_validate(raw | {'request': request, 'camera': None})
 
     def test_spelled_out_italian_and_english_times_match_the_Alex_regression(self):
         for phrase,field,value,expected in [
@@ -157,7 +256,7 @@ class InlineDirectionTests(unittest.TestCase):
         saved=preset('wide','wide').model_copy(update={'camera':preset('wide','wide').camera.model_copy(update={'notes':'Ripresa frontale.'})})
         raw.update(request='[Shot 1] #wide [[regia:c1]] <Subject 1> attende.',shot_presets=[saved.model_dump()])
         context=model_context(CompileInput.model_validate(raw))
-        self.assertNotIn('notes',context['request_segments'][0]['events'][0]['camera'])
+        self.assertNotIn('camera', context['request_segments'][0]['events'][0])
         self.assertEqual(context['camera_notes_to_translate']['s1']['text'],'Ripresa frontale.')
         self.assertEqual(len(context['request_segments']),1)
         self.assertIn('The view is frontal.',self.detailed(raw,[dict(segment_id='r1'),dict(action_en='<Subject 1> waits.')],{'s1':'The view is frontal.'}))
@@ -288,7 +387,7 @@ class InlineDirectionTests(unittest.TestCase):
                 self.assertEqual(after['input_snapshot']['camera_blocks'][0]['camera']['framing'],'wide')
                 self.assertEqual(after['input_snapshot']['camera_blocks'][0]['camera']['notes'],'Composizione simmetrica.')
                 self.assertIn('Use a symmetrical composition.',after['text'])
-                self.assertIn('The camera holds a static wide shot.',after['text'])
+                self.assertIn('From the first frame, the camera holds a static wide shot.',after['text'])
                 self.assertEqual(fake.calls,1)
 
 

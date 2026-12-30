@@ -88,11 +88,14 @@ class NarrativePlan(DTO):
             raise ValueError('La risposta richiede tutti e soli i tratti della richiesta.')
         parts = []
         guide_segments = (info.context or {}).get('guide_segments', {})
+        reserved_events = {'segment_id', 'shot_id'}
+        if not (info.context or {}).get('allow_general_camera'):
+            reserved_events.add('camera_id')
         for segment in segments:
             group = groups[segment['id']]
             if not isinstance(group, list) or (segment['text'].strip() and not group):
                 raise ValueError('Ogni tratto non vuoto richiede il proprio contenuto.')
-            if any(not isinstance(part, dict) or set(part) & {'segment_id', 'camera_id', 'shot_id'} for part in group):
+            if any(not isinstance(part, dict) or set(part) & reserved_events for part in group):
                 raise ValueError('I confini di regia e Shot vengono inseriti dal programma.')
             if any(part.get('guide_id') in guide_segments for part in group):
                 raise ValueError('La guida Stage completa viene inserita dal programma nel primo tratto della richiesta.')
@@ -161,16 +164,17 @@ def response_schema(data: CompileInput) -> dict:
     data = data.effective()
     """Il decoder può scegliere solo gli eventi realmente disponibili nel cut."""
     schema = NarrativePlan.model_json_schema()
+    segments = request_segments(data)
     speech_audio_ids = [audio.id for audio in data.audio_references if audio.role == "speech"]
     choices = {
         "DialoguePart": ("dialogue_id", [d.id for d in data.dialogues] + speech_audio_ids),
         "OffScreenAudioPart": ("off_screen_audio_id", speech_audio_ids),
-        "ShotPart": ("shot_id", [cue["id"] for cue in shot_cues(data.request, data.shot_presets, data.declared_duration_s)] if not data.camera_blocks else []),
+        "ShotPart": ("shot_id", [] if segments else [cue["id"] for cue in shot_cues(data.request, data.shot_presets, data.declared_duration_s)]),
         "GuidePart": ("guide_id", [guide_key(ref, kind) for kind, refs in
             [("picture", data.active_picture_guides), ("video", data.active_video_guides)] for ref in refs
             if guide_key(ref, kind) not in motion_guide_prefix(data)]),
         "CameraPart": ('camera_id', ['main'] if data.camera and data.camera.active else []),
-        "RequestSegmentPart": ('segment_id', [segment['id'] for segment in request_segments(data)]),
+        "RequestSegmentPart": ('segment_id', [segment['id'] for segment in segments]),
     }
     array = next(branch for branch in schema["properties"]["narrative_parts"]["anyOf"] if branch.get("type") == "array")
     allowed = []
@@ -183,7 +187,6 @@ def response_schema(data: CompileInput) -> dict:
             schema["$defs"][name]["properties"][field]["enum"] = ids
         allowed.append(branch)
     array["items"]["anyOf"] = allowed
-    segments = request_segments(data)
     narrative_schema = array
     if segments:
         # A required field per source span prevents an empty gap between two

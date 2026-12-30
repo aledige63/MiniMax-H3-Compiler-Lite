@@ -87,14 +87,17 @@ class MotionGuideTests(unittest.TestCase):
                 result = render(data, plan(summary=summary), 'environment-summary')
                 self.assertIn(summary, result.prompt)
                 self.assertEqual(result.prompt.count(GUIDE), 1)
-        for environment in [
-            'The scene opens on an urban street with a sidewalk on the left and a roadway for cars.',
-            'Initially, the urban street is framed with the sidewalk on the left.',
-            'The scene opens on an urban street where <Subject 5> later enters.',
+        for environment, expected in [
+            ('The scene opens on an urban street with a sidewalk on the left and a roadway for cars.',
+             'the opening is set on an urban street with a sidewalk on the left and a roadway for cars.'),
+            ('Initially, the urban street is framed with the sidewalk on the left.',
+             'the urban street is framed with the sidewalk on the left.'),
+            ('The scene opens on an urban street where <Subject 5> later enters.',
+             'the opening is set on an urban street where <Subject 5> later enters.'),
         ]:
             with self.subTest(environment=environment):
                 result = render(data, plan(environment+' {{guide:video_3}}'), 'environment-action')
-                self.assertIn(environment, result.prompt)
+                self.assertIn(expected, result.prompt)
                 self.assertEqual(result.prompt.count(GUIDE), 1)
 
     def test_environment_picture_can_extend_the_guide_without_a_motion_mapping(self):

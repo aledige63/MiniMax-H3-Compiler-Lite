@@ -155,10 +155,12 @@ class RendererTests(unittest.TestCase):
             stored = run["result"]
             p = Interpretation.model_validate(stored["interpretation"])
             result = render(data(index).model_copy(update={"ambient_sound": False}), p, stored["input_hash"])
-            # Le misure/testi storici restano immutati; il renderer corrente usa
-            # il terminatore richiesto e non aggiunge un layer generico di voce.
+            # Adatta la copia di confronto al formato del renderer corrente.
             current_format = re.sub(r"</d>(?:[ \t]*\.+)?", "</d>.", stored["prompt"])
             current_format = current_format.replace('overall_soundscape:\nOn-screen speech only.', 'overall_soundscape:\nN/A')
+            current_format = current_format.replace('detailed_description:\n[Shot 1] ',
+                                                    'detailed_description:\n[Shot 1] From the first frame, ', 1)
+            current_format = current_format.replace('From the first frame, The ', 'From the first frame, the ', 1)
             self.assertEqual(result.prompt, current_format)
             self.assertTrue(result.structural_checks_passed)
 

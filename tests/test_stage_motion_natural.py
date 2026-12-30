@@ -172,12 +172,13 @@ class StageNaturalMotionTests(unittest.TestCase):
         self.assertIn('Final composition:', text); self.assertIn('Opening:', text)
         self.assertNotIn('knees at 90 degrees', text)
 
-    def test_equivalent_seated_opening_keeps_its_original_prose_and_body_details(self):
+    def test_equivalent_seated_opening_keeps_its_body_details(self):
         raw, _, _ = single_actor(); data = CompileInput.model_validate(raw)
         narrative = '{{guide:video_1}} The scene opens with <Subject 1> sitting on the sofa with her hands resting on her thighs. <Subject 1> looks around and stands up naturally.'
         result = render(data, plan(narrative), 'equivalent')
         detail = result.prompt.split('detailed_description:\n')[1].split('overall_soundscape:')[0]
-        self.assertIn(narrative.split('}} ',1)[1], detail)
+        self.assertIn('<Subject 1> is sitting on the sofa with her hands resting on her thighs.', detail)
+        self.assertIn('<Subject 1> looks around and stands up naturally.', detail)
         self.assertEqual(result.interpretation.narrative_en, narrative)
         for changed in ['standing beside the sofa', 'sitting on the chair']:
             with self.assertRaisesRegex(StructuralError, 'incompatibile'):
@@ -201,7 +202,7 @@ class StageNaturalMotionTests(unittest.TestCase):
         interpretation = plan(narrative); original = interpretation.model_dump()
         result = render(data, interpretation, key)
         detail = result.prompt.split('detailed_description:\n')[1].split('overall_soundscape:')[0]
-        exact = 'The scene opens with <Subject 1> seated in a natural pose with her hands on her thighs on the sofa in <Subject 2>.'
+        exact = '<Subject 1> is seated in a natural pose with her hands on her thighs on the sofa in <Subject 2>.'
         for value in [exact, 'After 2 seconds, <Subject 1> stands up.', '35mm',
                       'camera remains stationary', '2.0s to 3.0s', 'Keep the left hand raised after 4 seconds.']:
             self.assertIn(value, detail)
@@ -238,7 +239,9 @@ class StageNaturalMotionTests(unittest.TestCase):
                     with self.assertRaisesRegex(StructuralError,'presenza in campo incompatibile'):
                         render(CompileInput.model_validate(raw),plan(narrative),'delayed')
                 else:
-                    self.assertIn(narrative.split('}} ',1)[1],render(CompileInput.model_validate(raw),plan(narrative),'compatible').prompt)
+                    result = render(CompileInput.model_validate(raw), plan(narrative), 'compatible')
+                    self.assertIn('<Subject 1> is seated in a natural pose with her hands on her thighs on the sofa in <Subject 2>.', result.prompt)
+                    self.assertIn('After 2 seconds, <Subject 1> stands up.', result.prompt)
 
 
 class StageImportedOpeningTests(unittest.TestCase):
@@ -255,11 +258,11 @@ class StageImportedOpeningTests(unittest.TestCase):
                      'From 2s to 3s, <Subject 1> stands up and relaxes her arms at her sides.')
         return raw, ref, source, opening, narrative
 
-    def test_imported_opening_keeps_its_prose_body_and_timing_without_rewriting(self):
+    def test_imported_opening_keeps_its_body_details_and_timing(self):
         raw, _, _, _, narrative = self.case(); data = CompileInput.model_validate(raw); frozen = data.model_dump()
         interpretation=plan(narrative); original=interpretation.model_dump()
         output = render(data, interpretation, 'imported-opening').prompt
-        for value in ['The scene opens with <Subject 1> in the center of the frame, facing the camera.',
+        for value in ['<Subject 1> is in the center of the frame, facing the camera.',
                       'breathing normally','fully relaxed','head to the left','2s to 3s','arms at her sides']:
             self.assertIn(value, output)
         self.assertEqual(data.model_dump(), frozen); self.assertEqual(interpretation.model_dump(),original)

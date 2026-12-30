@@ -35,7 +35,7 @@ class CameraProseTests(unittest.TestCase):
                     self.assertEqual(response.status_code,202,response.text)
                     app.state.worker.pending.join()
                     return client.get(f'/api/cuts/{cut}').json()['versions']
-                legacy='Use a medium shot. Use an eye-level angle. The camera holds a static shot.'
+                legacy='use a medium shot. Use an eye-level angle. The camera holds a static shot.'
                 with patch('app.inline_direction.camera_instruction',return_value=legacy):
                     old=compile_version()[-1]
                 self.assertIn(legacy,old['text'])
@@ -44,7 +44,7 @@ class CameraProseTests(unittest.TestCase):
                 self.assertEqual(len(versions),2)
                 self.assertEqual(versions[0],old)
                 self.assertEqual(versions[-1]['input_snapshot']['camera_blocks'],old['input_snapshot']['camera_blocks'])
-                self.assertIn('The camera holds a static, eye-level medium shot.',versions[-1]['text'])
+                self.assertIn('From the first frame, the camera holds a static, eye-level medium shot.',versions[-1]['text'])
                 self.assertNotIn(legacy,versions[-1]['text'])
                 self.assertEqual(fake.calls,2)
 
@@ -89,13 +89,17 @@ class CameraProseTests(unittest.TestCase):
 
     def test_all_angles_and_frame_sizes_remain_distinct_including_knee_limit(self):
         angles={'eye_level':'eye-level','low':'low-angle','high':'high-angle','bird_eye':'overhead',
-                'worm_eye':'ground-level low-angle','dutch':'Dutch-angle','over_shoulder':'over-the-shoulder','pov':'point-of-view'}
+                'worm_eye':'ground-level low-angle','dutch':'Dutch-angle','over_shoulder':'over-the-shoulder','pov':'point-of-view',
+                'side':'from the side','three_quarter':'from a three-quarter angle'}
         self.assertEqual(set(angles),{v['value'] for v in OPTIONS['angle']})
         for angle,expected in angles.items():
             text=camera_instruction(CameraDirection(angle=angle))
             self.assertIn(expected,text)
             self.assertNotIn('static',text)
             self.assertNotIn('roll',text)
+        for angle in ('side', 'three_quarter'):
+            camera = CameraDirection(framing='medium', angle=angle, movement='static', subject=3)
+            self.assertEqual(camera_instruction(camera), f'The camera holds a static medium shot of <Subject 3> {angles[angle]}.')
         for frame in OPTIONS['framing']:
             camera=CameraDirection(framing=frame['value'],subject=1)
             text=camera_instruction(camera)
@@ -135,7 +139,7 @@ class CameraProseTests(unittest.TestCase):
         self.assertTrue(output.structural_checks_passed)
         detailed=output.prompt.split('detailed_description:\n')[1].split('\n\noverall_soundscape:')[0]
         self.assertEqual(detailed.count('[Shot '),1)
-        self.assertIn('The camera holds a static, eye-level medium close-up of <Subject 1>.',detailed)
+        self.assertTrue(detailed.startswith('[Shot 1] From the first frame, the camera holds a static, eye-level medium close-up of <Subject 1>.'))
         self.assertIn('After 2 seconds, in an eye-level medium close-up of <Subject 1>, the camera moves upward in a pedestal move at slow speed.',detailed)
         self.assertEqual(detailed.count('Until <Subject 1> stops.'),1)
         self.assertLess(detailed.index('is seated'),detailed.index('After 2 seconds'))

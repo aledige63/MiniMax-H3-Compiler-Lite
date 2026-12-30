@@ -35,6 +35,7 @@ ANGLE_MODIFIERS = {
     'bird_eye': 'overhead', 'worm_eye': 'ground-level low-angle',
     'dutch': 'Dutch-angle', 'over_shoulder': 'over-the-shoulder', 'pov': 'point-of-view',
 }
+ANGLE_VIEW_SUFFIXES = {'side': ' from the side', 'three_quarter': ' from a three-quarter angle'}
 
 
 def camera_shot_phrase(camera):
@@ -43,7 +44,8 @@ def camera_shot_phrase(camera):
     modifiers = []
     if camera.movement == 'static':
         modifiers.append('static')
-    if camera.angle:
+    viewpoint = ANGLE_VIEW_SUFFIXES.get(camera.angle, '')
+    if camera.angle and not viewpoint:
         modifiers.append(ANGLE_MODIFIERS[camera.angle])
     framing = context.get('framing', 'shot')
     # Keep the anatomical limit attached to the framing, after any target.
@@ -53,7 +55,7 @@ def camera_shot_phrase(camera):
     description = (', '.join(modifiers) + ' ' if modifiers else '') + framing
     article = 'an' if description[0].lower() in 'aeiou' else 'a'
     target = f" of {context['target']}" if camera.subject else ''
-    return f'{article} {description}{target}' + (f', {detail}' if detail else '')
+    return f'{article} {description}{target}{viewpoint}' + (f', {detail}' if detail else '')
 
 
 def camera_instruction(camera, *, cut=False):

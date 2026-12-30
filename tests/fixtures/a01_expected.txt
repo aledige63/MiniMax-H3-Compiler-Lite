@@ -12,7 +12,7 @@ retention_analysis:
 <Subject 3> (appears in [Shot 1]): fully_preserved - supplied environment.
 
 detailed_description:
-[Shot 1] <Subject 1> is sitting on the sofa and looks toward the camera. <Subject 1> (S1) says: <d>[Italian] Sono pronta.</d>. While <Subject 1> speaks, <Subject 2> enters and stops beside her.
+[Shot 1] From the first frame, <Subject 1> is sitting on the sofa and looks toward the camera. <Subject 1> (S1) says: <d>[Italian] Sono pronta.</d>. While <Subject 1> speaks, <Subject 2> enters and stops beside her.
 
 overall_soundscape:
 Ambient sounds.

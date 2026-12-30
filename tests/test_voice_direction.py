@@ -118,7 +118,7 @@ class VoiceDirectionTests(unittest.TestCase):
         inputs = CompileInput.model_validate(raw)
         self.assertEqual(response_schema(inputs)['anyOf'][0]['properties']['voice_tones_en']['required'], ['d1'])
         prompt = render(inputs, self.plan('{{dialogue:d1}}', {'d1':'with emotion'}), 'native-narrator').prompt
-        self.assertIn('An unseen narrator with a female voice (S1) says in an off-screen voiceover, '
+        self.assertIn('From the first frame, an unseen narrator with a female voice (S1) says in an off-screen voiceover, '
                       'in a sad tone, in a soft voice, with emotion: <d>[Italian] Sono pronta.</d>.', prompt)
         with self.assertRaisesRegex(StructuralError, 'Battuta d1'):
             render(inputs, self.plan('{{dialogue:d1}}'), 'missing-native-tone')

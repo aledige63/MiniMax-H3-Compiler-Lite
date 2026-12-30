@@ -52,7 +52,7 @@ class M5DomainTests(unittest.TestCase):
         self.assertEqual(len(context['active_references']),1)
         self.assertEqual(context['direction_guides'][0]['placeholder'],'{{guide:picture_3}}')
         prompt=render(data,plan('{{guide:picture_3}} <Subject 1> waits.'),'composition').prompt
-        self.assertIn('Use <Picture 3> for the initial composition.',prompt)
+        self.assertIn('From the first frame, use <Picture 3> for the initial composition.',prompt)
         self.assertIn('"the left figure" identifies <Subject 1>',prompt)
         self.assertNotIn('keyframe completion',prompt);self.assertNotIn('<Subject 2>',prompt)
 
@@ -114,7 +114,7 @@ class M5DomainTests(unittest.TestCase):
         raw=catalogue_input();continuation=video();continuation.update(role='continuation',guidance=None,duration_s=10.0)
         raw['videos']=[continuation,video(id='v2',slot=2)];raw['continuity']=dict(mode='video_reference',declared_state='<Subject 1> è ferma.',video_id='v1')
         data=CompileInput.model_validate(raw);prompt=render(data,plan('{{guide:video_2}} <Subject 1> waits.'),'both').prompt
-        self.assertIn('The video continues from <Video 1>.',prompt);self.assertIn('Use only the camera movement from <Video 2>.',prompt)
+        self.assertIn('From the first frame, the video continues from <Video 1>.',prompt);self.assertIn('Use only the camera movement from <Video 2>.',prompt)
         raw['videos'][1]['duration_s']=6.0
         with self.assertRaises(ValidationError):CompileInput.model_validate(raw)
         raw['videos'][1]['duration_s']=1.0
@@ -129,7 +129,7 @@ class M5DomainTests(unittest.TestCase):
         with self.assertRaises(ValidationError):CompileInput.model_validate(raw)
         g=raw['pictures'][-1]['guidance'];g.update(anchor='first',workflow='declared Ref2VA anchor workflow')
         prompt=render(CompileInput.model_validate(raw),plan('{{guide:picture_3}} <Subject 1> waits.'),'first').prompt
-        self.assertIn('The shot begins from <Picture 3>.',prompt);self.assertIn('keyframe completion',prompt)
+        self.assertIn('From the first frame, the shot begins from <Picture 3>.',prompt);self.assertIn('keyframe completion',prompt)
         g.update(anchor='keyframe',at_s=7.0)
         result=render(CompileInput.model_validate(raw),plan('<Subject 1> waits. {{guide:picture_3}}'),'late-keyframe')
         self.assertFalse(result.confirmation_allowed)

@@ -185,8 +185,6 @@ def model_context(data: CompileInput) -> dict:
                 guide['inserted_by_program'] = True
         for segment in segments:
             for event in segment['events']:
-                if 'camera' in event:
-                    event['camera'].pop('notes', None)
                 # La frase temporale appartiene al renderer. I valori numerici
                 # rimangono disponibili soltanto per stimare la durata utile.
                 event.pop('timing_en', None)
@@ -298,7 +296,8 @@ class OllamaClient:
                 raise OllamaError("unreadable_json") from exc
             try:
                 structured = NarrativePlan.model_validate(parsed, context={'request_segments': request_segments(data),
-                    'guide_segments': motion_guide_segments(data), 'guide_prefix': motion_guide_prefix(data)})
+                    'guide_segments': motion_guide_segments(data), 'guide_prefix': motion_guide_prefix(data),
+                    'allow_general_camera': bool(data.camera and data.camera.active)})
             except ValidationError as exc:
                 raise OllamaError("missing_essential_data") from exc
             try:

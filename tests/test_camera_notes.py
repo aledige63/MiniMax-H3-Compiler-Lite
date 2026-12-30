@@ -65,7 +65,7 @@ class CameraNotesTests(unittest.TestCase):
         inputs = CompileInput.model_validate(self.raw)
         context = model_context(inputs)
         self.assertEqual(context['camera_notes_to_translate']['c2']['text'], 'fino a quando Subject 1 si ferma')
-        self.assertNotIn('notes', context['request_segments'][1]['events'][0]['camera'])
+        self.assertNotIn('camera', context['request_segments'][1]['events'][0])
         event = context['request_segments'][1]['events'][0]
         self.assertNotIn('timing_en', event)
         self.assertEqual(event['delay_s'], 2.0)  # Disponibile per la stima, non come prosa da tradurre.
@@ -91,7 +91,7 @@ class CameraNotesTests(unittest.TestCase):
         p = plan([dict(segment_id='r1')]).model_copy(update={'camera_notes_en':
             {'c1': 'Use a symmetrical composition.', 'c2': 'Do not move the camera.'}}).interpretation()
         result = render(CompileInput.model_validate(raw), p, 'notes-only')
-        self.assertIn('[Shot 1] Use a symmetrical composition. Do not move the camera.', result.prompt)
+        self.assertIn('[Shot 1] From the first frame, use a symmetrical composition. Do not move the camera.', result.prompt)
         for invented in ['An actor enters.', self.translation]:
             bad = p.model_copy(update={'narrative_en': '{{segment:r1}} ' + invented})
             with self.assertRaisesRegex(StructuralError, 'tratto vuoto'):

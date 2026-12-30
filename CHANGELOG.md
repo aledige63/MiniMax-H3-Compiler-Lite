@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.0 — 30 December 2026
+
+- **+ Direction** lets you save a shot in the project and choose a side or three-quarter view. The renderer applies the framing, angle, movement and subject selected in direction blocks directly.
+- **+ Shot** inserts a cut at the cursor. Choose its time and framing, then continue writing actions, references and dialogue in the main request.
+- **+ Time** marks the start of an action within a shot. For example, insert a marker at 3.5 seconds and write the action immediately after it. The compiler checks order, duration and shot boundaries.
+- The detailed description starts with `[Shot 1] From the first frame,` followed by the actual camera direction or the opening content. Later cuts keep their timestamps.
+- Reduced repeated camera instructions and voice settings while preserving distinct additional directions.
+
+[Release 1.8.0](docs/RELEASE-1.8.0-EN.md)
+
+
 ## 1.7.0 — 15 December 2026
 
 - **Aligned with Stage 0.11.0:** named groups import as one final prop, with explicit environment bindings and plural exporter declarations. Anonymous geometry and copies do not automatically become named scene objects.
