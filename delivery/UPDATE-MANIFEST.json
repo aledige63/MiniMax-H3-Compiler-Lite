@@ -1,0 +1,17 @@
+{
+  "database_schema": 8,
+  "packages": {
+    "macos-arm64": {
+      "bytes": 588008,
+      "file": "MiniMax-H3-Compiler-Lite-1.8.0-macos-arm64.zip",
+      "sha256": "b9cb46636949088038673857ecbbea08302851737a8ebb582a207c52965d8c71"
+    },
+    "windows-x64": {
+      "bytes": 587988,
+      "file": "MiniMax-H3-Compiler-Lite-1.8.0-windows-x64.zip",
+      "sha256": "75c5d051f32b0c22be0b2e57aa5ada4dfbc7e787a2fb96020ef8717bf7504f81"
+    }
+  },
+  "protocol": 1,
+  "version": "1.8.0"
+}

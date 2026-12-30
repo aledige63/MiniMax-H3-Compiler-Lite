@@ -1,0 +1,10 @@
+Aggiornamenti dalla 1.5.0
+Apri il Compiler sul computer che lo ospita: Impostazioni > Aggiornamenti.
+Premi Cerca aggiornamenti, leggi le novità e conferma Aggiorna alla versione.
+Salva anche il lavoro negli altri browser. La pagina corrente salva le modifiche.
+Lascia aperte pagina e finestra di Avvia: download, verifica, backup e riavvio
+sono assistiti. Continua a usare lo stesso Avvia della cartella iniziale.
+Se il collegamento tarda, usa Riprova collegamento senza ripetere l'installazione.
+I dati e le versioni precedenti sono conservati. Leggi AGGIORNAMENTI-IT.md.
+La prima installazione richiede il pacchetto della piattaforma e Python 3.12;
+non è previsto un passaggio assistito dalla 1.1.1.

@@ -1,0 +1,85 @@
+{
+  "compiler_source_commit": null,
+  "compiler_source_tag": "v1.8.0",
+  "copyright": "Copyright (c) 2026 aledige",
+  "documentation": {
+    "en": [
+      "AGGIORNAMENTI-EN.md",
+      "ARRICCHISCI-RICHIESTA-EN.md",
+      "CHARACTER-SHEET-EN.md",
+      "CONTESTO-TESTO-EN.md",
+      "DEPENDENCIES-EN.txt",
+      "DESCRIPTION-WORKFLOW-EN.md",
+      "GUIDA-1.8.0-EN.md",
+      "GUIDE-MAPPING-EN.md",
+      "IMPORTAZIONE-STAGE-EN.md",
+      "LIBRERIA-SLOT-EN.md",
+      "MAC-CHECK-EN.txt",
+      "NOMI-RIFERIMENTI-EN.md",
+      "OBJECT-SHEET-EN.md",
+      "OTTICA-FUOCO-EN.md",
+      "OUTFIT-SHEET-EN.md",
+      "README-EN.txt",
+      "REGIA-NELLA-RICHIESTA-EN.md",
+      "RELEASE-1.8.0-EN.md",
+      "SCENE-REFERENCE-SYNC-EN.md",
+      "STAGE-EN.md",
+      "UPDATE-EN.txt",
+      "WINDOWS-CHECK-EN.txt"
+    ],
+    "it": [
+      "AGGIORNAMENTI-IT.md",
+      "ARRICCHISCI-RICHIESTA-IT.md",
+      "CHANGELOG-IT.md",
+      "CHARACTER-SHEET-IT.md",
+      "CONTESTO-TESTO-IT.md",
+      "DESCRIPTION-WORKFLOW-IT.md",
+      "GUIDA-1.8.0-IT.md",
+      "GUIDE-MAPPING-IT.md",
+      "IMPORTAZIONE-STAGE-IT.md",
+      "LEGGIMI.txt",
+      "LIBRERIA-SLOT-IT.md",
+      "MAC-CHECK-IT.txt",
+      "NOMI-RIFERIMENTI-IT.md",
+      "NOTE-DIPENDENZE.txt",
+      "OBJECT-SHEET-IT.md",
+      "OTTICA-FUOCO-IT.md",
+      "OUTFIT-SHEET-IT.md",
+      "REGIA-NELLA-RICHIESTA-IT.md",
+      "RELEASE-1.8.0-IT.md",
+      "SCENE-REFERENCE-SYNC-IT.md",
+      "STAGE-IT.md",
+      "UPDATE-IT.txt",
+      "WINDOWS-CHECK-IT.txt"
+    ]
+  },
+  "format": 1,
+  "license": "MIT",
+  "notes": {
+    "en": "Hashes and contents verified; runtime matches source reference. Stable release; synthetic checks and Mac backend verified, fresh native Windows/Mac installations still require acceptance.",
+    "it": "Hash e contenuti verificati; runtime conforme al riferimento sorgenti. Release stabile; controlli sintetici e backend Mac verificati, nuove installazioni native Windows/Mac da collaudare."
+  },
+  "packages": [
+    {
+      "bytes": 588008,
+      "file": "MiniMax-H3-Compiler-Lite-1.8.0-macos-arm64.zip",
+      "payload_files": 151,
+      "platform": "macos-arm64",
+      "sha256": "b9cb46636949088038673857ecbbea08302851737a8ebb582a207c52965d8c71",
+      "verified_contents": true
+    },
+    {
+      "bytes": 587988,
+      "file": "MiniMax-H3-Compiler-Lite-1.8.0-windows-x64.zip",
+      "payload_files": 151,
+      "platform": "windows-x64",
+      "sha256": "75c5d051f32b0c22be0b2e57aa5ada4dfbc7e787a2fb96020ef8717bf7504f81",
+      "verified_contents": true
+    }
+  ],
+  "runtime_matches_reference": true,
+  "runtime_reference_commit": null,
+  "runtime_reference_tag": "packaging/runtime-reference.json",
+  "stable_tag": "v1.8.0",
+  "version": "1.8.0"
+}

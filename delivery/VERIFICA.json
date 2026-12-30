@@ -1,0 +1,69 @@
+{
+  "database_schema": 8,
+  "github_published": false,
+  "inference_calls": 0,
+  "native_macos_installation": "not repeated",
+  "native_windows_installation": "not repeated",
+  "no_real_data_changed": true,
+  "no_update_for_current_version": true,
+  "privacy": {
+    "findings": [],
+    "scanned_contents": 1056
+  },
+  "private_history_included": false,
+  "public_base_commit": "43255cc3522d634f7dd9149d6231e6cc4aa264ff",
+  "public_commit": null,
+  "release_status": "stable",
+  "source_files": 350,
+  "source_manifests_verified": true,
+  "source_only_rebuild_byte_identical": true,
+  "tests": {
+    "javascript_passed_each": 205,
+    "python_skipped_each": 1,
+    "runtime_python_executed": 773,
+    "runtime_python_passed": 772,
+    "source_python_executed": 774,
+    "source_python_passed": 773
+  },
+  "update_protocol": 1,
+  "updater_1_5_0_discovery_extraction": [
+    {
+      "files": 150,
+      "platform": "windows-x64",
+      "sha256": "75c5d051f32b0c22be0b2e57aa5ada4dfbc7e787a2fb96020ef8717bf7504f81",
+      "version": "1.8.0"
+    },
+    {
+      "files": 150,
+      "platform": "macos-arm64",
+      "sha256": "b9cb46636949088038673857ecbbea08302851737a8ebb582a207c52965d8c71",
+      "version": "1.8.0"
+    }
+  ],
+  "updater_1_6_0_discovery_extraction": [
+    {
+      "platform": "windows-x64",
+      "sha256": "75c5d051f32b0c22be0b2e57aa5ada4dfbc7e787a2fb96020ef8717bf7504f81",
+      "version": "1.8.0"
+    },
+    {
+      "platform": "macos-arm64",
+      "sha256": "b9cb46636949088038673857ecbbea08302851737a8ebb582a207c52965d8c71",
+      "version": "1.8.0"
+    }
+  ],
+  "updater_1_7_0_discovery_extraction": [
+    {
+      "platform": "windows-x64",
+      "sha256": "75c5d051f32b0c22be0b2e57aa5ada4dfbc7e787a2fb96020ef8717bf7504f81",
+      "version": "1.8.0"
+    },
+    {
+      "platform": "macos-arm64",
+      "sha256": "b9cb46636949088038673857ecbbea08302851737a8ebb582a207c52965d8c71",
+      "version": "1.8.0"
+    }
+  ],
+  "version": "1.8.0",
+  "zip_crc_manifests_verified": true
+}
